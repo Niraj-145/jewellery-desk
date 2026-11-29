@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Backup
@@ -26,7 +27,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -41,7 +41,12 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.ui.components.FeedbackBanner
 import com.example.ui.components.LuxuryCard
+import com.example.ui.components.PageHeader
+import com.example.ui.components.SectionHeader
+import com.example.ui.theme.RadiusTokens
+import com.example.ui.theme.SpacingTokens
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -126,43 +131,28 @@ fun SettingsScreen(
         )
     }
 
+    val fieldShape = RoundedCornerShape(RadiusTokens.sm)
+
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background),
-        contentPadding = PaddingValues(16.dp),
+        contentPadding = PaddingValues(SpacingTokens.md),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         item {
-            Column {
-                Text(
-                    text = "Settings & Backup",
-                    style = MaterialTheme.typography.headlineMedium,
-                    color = MaterialTheme.colorScheme.primary
-                )
-                Text(
-                    text = "Configure business invoice details, default billing rates, and local backups.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
+            PageHeader(
+                title = "Settings & Backup",
+                subtitle = "Configure business invoice details, default billing rates, and local backups."
+            )
         }
 
-        if (state.statusMessage != null) {
-            item {
-                Surface(
-                    color = if (state.isError) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.tertiaryContainer,
-                    shape = MaterialTheme.shapes.medium,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text(
-                        text = state.statusMessage!!,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = if (state.isError) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onTertiaryContainer,
-                        modifier = Modifier.padding(14.dp)
-                    )
-                }
-            }
+        item {
+            FeedbackBanner(
+                message = state.statusMessage,
+                isError = state.isError,
+                onDismiss = { viewModel.showStatus(null) }
+            )
         }
 
         item {
@@ -170,16 +160,17 @@ fun SettingsScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                        .padding(SpacingTokens.md),
+                    verticalArrangement = Arrangement.spacedBy(SpacingTokens.sm)
                 ) {
-                    Text("Business Profile", style = MaterialTheme.typography.titleMedium)
+                    SectionHeader(title = "Business Profile")
 
                     OutlinedTextField(
                         value = state.businessName,
                         onValueChange = { v -> viewModel.updateField { it.copy(businessName = v) } },
                         label = { Text("Business Name") },
                         singleLine = true,
+                        shape = fieldShape,
                         modifier = Modifier
                             .fillMaxWidth()
                             .testTag("settings_business_name_input")
@@ -189,6 +180,7 @@ fun SettingsScreen(
                         onValueChange = { v -> viewModel.updateField { it.copy(businessAddress = v) } },
                         label = { Text("Business Address") },
                         maxLines = 2,
+                        shape = fieldShape,
                         modifier = Modifier.fillMaxWidth()
                     )
                     OutlinedTextField(
@@ -197,6 +189,7 @@ fun SettingsScreen(
                         label = { Text("Business Phone") },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                        shape = fieldShape,
                         modifier = Modifier.fillMaxWidth()
                     )
                     OutlinedTextField(
@@ -204,6 +197,7 @@ fun SettingsScreen(
                         onValueChange = { v -> viewModel.updateField { it.copy(gstNumber = v.uppercase()) } },
                         label = { Text("GST Number (Optional)") },
                         singleLine = true,
+                        shape = fieldShape,
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
@@ -215,10 +209,10 @@ fun SettingsScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                        .padding(SpacingTokens.md),
+                    verticalArrangement = Arrangement.spacedBy(SpacingTokens.sm)
                 ) {
-                    Text("Billing & Invoice Defaults", style = MaterialTheme.typography.titleMedium)
+                    SectionHeader(title = "Billing & Invoice Defaults")
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -231,6 +225,7 @@ fun SettingsScreen(
                             placeholder = { Text("14000") },
                             singleLine = true,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            shape = fieldShape,
                             modifier = Modifier.weight(1.2f)
                         )
                         OutlinedTextField(
@@ -240,6 +235,7 @@ fun SettingsScreen(
                             placeholder = { Text("72") },
                             singleLine = true,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            shape = fieldShape,
                             modifier = Modifier.weight(0.9f)
                         )
                         OutlinedTextField(
@@ -247,6 +243,7 @@ fun SettingsScreen(
                             onValueChange = { v -> viewModel.updateField { it.copy(currencySymbol = v) } },
                             label = { Text("Currency") },
                             singleLine = true,
+                            shape = fieldShape,
                             modifier = Modifier.weight(0.7f)
                         )
                     }
@@ -256,11 +253,13 @@ fun SettingsScreen(
                         onValueChange = { v -> viewModel.updateField { it.copy(invoiceFooter = v) } },
                         label = { Text("Invoice Footer") },
                         maxLines = 2,
+                        shape = fieldShape,
                         modifier = Modifier.fillMaxWidth()
                     )
 
                     Button(
                         onClick = viewModel::saveSettings,
+                        shape = RoundedCornerShape(RadiusTokens.sm),
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(50.dp)
@@ -279,10 +278,10 @@ fun SettingsScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(16.dp),
+                        .padding(SpacingTokens.md),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Text("Data Backup & Restore", style = MaterialTheme.typography.titleMedium)
+                    SectionHeader(title = "Data Backup & Restore")
                     Text(
                         text = "Export your entire wholesale database (customers, bills, items, payments, and settings) as a JSON file, or restore from a previous backup.",
                         style = MaterialTheme.typography.bodySmall,
@@ -296,6 +295,7 @@ fun SettingsScreen(
                             onClick = {
                                 exportBackupLauncher.launch("jewellery_desk_backup_${System.currentTimeMillis()}.json")
                             },
+                            shape = RoundedCornerShape(RadiusTokens.sm),
                             modifier = Modifier
                                 .weight(1f)
                                 .height(48.dp)
@@ -309,6 +309,7 @@ fun SettingsScreen(
                             onClick = {
                                 importBackupLauncher.launch(arrayOf("application/json", "text/plain", "*/*"))
                             },
+                            shape = RoundedCornerShape(RadiusTokens.sm),
                             modifier = Modifier
                                 .weight(1f)
                                 .height(48.dp)

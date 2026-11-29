@@ -61,9 +61,12 @@ import com.example.data.local.InventoryItemEntity
 import com.example.data.local.InventoryStatus
 import com.example.domain.DateUtils
 import com.example.domain.FinancialMath
+import com.example.ui.components.AdaptiveModalContainer
 import com.example.ui.components.EmptyStateCard
+import com.example.ui.components.FeedbackBanner
 import com.example.ui.components.LuxuryCard
 import com.example.ui.theme.AmberContainer
+import com.example.ui.theme.RadiusTokens
 import com.example.ui.theme.WarmAmber
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -569,83 +572,91 @@ private fun EditInventoryItemDialog(
     var notes by remember(item) { mutableStateOf(item.notes) }
     var errorMsg by remember { mutableStateOf<String?>(null) }
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = {
-            Text(
-                if (isAuthorizedSoldCorrection) "Authorized Correction (${item.displayInventoryId})"
-                else "Edit ${item.displayInventoryId}"
-            )
-        },
-        text = {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+    AdaptiveModalContainer(
+        title = if (isAuthorizedSoldCorrection) "Authorized Correction (${item.displayInventoryId})"
+                else "Edit ${item.displayInventoryId}",
+        subtitle = if (isAuthorizedSoldCorrection) "Owner correction on sold inventory record" else "Update item details & net weight",
+        onDismiss = onDismiss,
+        footer = {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                OutlinedTextField(
-                    value = name,
-                    onValueChange = { name = it; errorMsg = null },
-                    label = { Text("Item Name *") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                OutlinedTextField(
-                    value = weight,
-                    onValueChange = { weight = it; errorMsg = null },
-                    label = { Text("Net Weight (grams) *") },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    modifier = Modifier.fillMaxWidth()
-                )
-                OutlinedTextField(
-                    value = category,
-                    onValueChange = { category = it },
-                    label = { Text("Category (Optional)") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                OutlinedTextField(
-                    value = otherDetails,
-                    onValueChange = { otherDetails = it },
-                    label = { Text("Other Details") },
-                    maxLines = 2,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                OutlinedTextField(
-                    value = notes,
-                    onValueChange = { notes = it },
-                    label = { Text("Notes") },
-                    maxLines = 2,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                if (errorMsg != null) {
-                    Text(
-                        text = errorMsg!!,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error
-                    )
+                OutlinedButton(
+                    onClick = onDismiss,
+                    shape = RoundedCornerShape(RadiusTokens.sm),
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(48.dp)
+                ) {
+                    Text("Cancel")
+                }
+                Button(
+                    onClick = {
+                        val ok = onSave(name, category, weight, otherDetails, notes)
+                        if (!ok) {
+                            errorMsg = "Enter a valid Item Name and Net Weight (> 0 g)."
+                        }
+                    },
+                    shape = RoundedCornerShape(RadiusTokens.sm),
+                    modifier = Modifier
+                        .weight(1.4f)
+                        .height(48.dp)
+                ) {
+                    Text("Save Changes")
                 }
             }
-        },
-        confirmButton = {
-            Button(
-                onClick = {
-                    val ok = onSave(name, category, weight, otherDetails, notes)
-                    if (!ok) {
-                        errorMsg = "Enter a valid Item Name and Net Weight (> 0 g)."
-                    }
-                },
-                modifier = Modifier.height(48.dp)
-            ) {
-                Text("Save Changes")
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss, modifier = Modifier.height(48.dp)) {
-                Text("Cancel")
-            }
         }
-    )
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            FeedbackBanner(message = errorMsg, isError = true)
+
+            OutlinedTextField(
+                value = name,
+                onValueChange = { name = it; errorMsg = null },
+                label = { Text("Item Name *") },
+                singleLine = true,
+                shape = RoundedCornerShape(RadiusTokens.sm),
+                modifier = Modifier.fillMaxWidth()
+            )
+            OutlinedTextField(
+                value = weight,
+                onValueChange = { weight = it; errorMsg = null },
+                label = { Text("Net Weight (grams) *") },
+                singleLine = true,
+                shape = RoundedCornerShape(RadiusTokens.sm),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                modifier = Modifier.fillMaxWidth()
+            )
+            OutlinedTextField(
+                value = category,
+                onValueChange = { category = it },
+                label = { Text("Category (Optional)") },
+                singleLine = true,
+                shape = RoundedCornerShape(RadiusTokens.sm),
+                modifier = Modifier.fillMaxWidth()
+            )
+            OutlinedTextField(
+                value = otherDetails,
+                onValueChange = { otherDetails = it },
+                label = { Text("Other Details") },
+                maxLines = 2,
+                shape = RoundedCornerShape(RadiusTokens.sm),
+                modifier = Modifier.fillMaxWidth()
+            )
+            OutlinedTextField(
+                value = notes,
+                onValueChange = { notes = it },
+                label = { Text("Notes") },
+                maxLines = 2,
+                shape = RoundedCornerShape(RadiusTokens.sm),
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+    }
 }

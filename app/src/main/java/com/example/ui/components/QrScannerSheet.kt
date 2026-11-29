@@ -13,6 +13,12 @@ import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -23,6 +29,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -62,12 +69,14 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.example.ui.theme.RadiusTokens
 import com.google.mlkit.vision.barcode.BarcodeScannerOptions
 import com.google.mlkit.vision.barcode.BarcodeScanning
 import com.google.mlkit.vision.barcode.common.Barcode
@@ -112,11 +121,11 @@ fun QrScannerModal(
 
     Dialog(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false)
+        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
     ) {
         Surface(
             modifier = Modifier.fillMaxSize(),
-            color = Color(0xFF141112)
+            color = Color(0xFF120E10)
         ) {
             Box(modifier = Modifier.fillMaxSize()) {
                 if (hasPermission) {
@@ -200,17 +209,28 @@ fun QrScannerModal(
                         }
                     )
 
-                    // Viewfinder overlay
+                    val infiniteTransition = rememberInfiniteTransition(label = "scan_line")
+                    val scanProgress by infiniteTransition.animateFloat(
+                        initialValue = 0f,
+                        targetValue = 1f,
+                        animationSpec = infiniteRepeatable(
+                            animation = tween(durationMillis = 1900, easing = LinearEasing),
+                            repeatMode = RepeatMode.Reverse
+                        ),
+                        label = "scan_y"
+                    )
+
+                    // Viewfinder overlay with subtle animated laser scan line
                     val goldColor = MaterialTheme.colorScheme.secondary
                     Canvas(
                         modifier = Modifier
                             .fillMaxSize()
                             .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
                     ) {
-                        drawRect(Color.Black.copy(alpha = 0.55f))
-                        val boxSize = (size.minDimension * 0.64f).coerceAtMost(300.dp.toPx())
+                        drawRect(Color.Black.copy(alpha = 0.56f))
+                        val boxSize = (size.minDimension * 0.62f).coerceAtMost(290.dp.toPx())
                         val left = (size.width - boxSize) / 2f
-                        val top = (size.height - boxSize) / 2.3f
+                        val top = (size.height - boxSize) / 2.4f
                         val rect = Rect(left, top, left + boxSize, top + boxSize)
                         drawRoundRect(
                             color = Color.Transparent,
@@ -220,11 +240,18 @@ fun QrScannerModal(
                             blendMode = BlendMode.Clear
                         )
                         drawRoundRect(
-                            color = goldColor,
+                            color = goldColor.copy(alpha = 0.85f),
                             topLeft = rect.topLeft,
                             size = rect.size,
                             cornerRadius = CornerRadius(18.dp.toPx(), 18.dp.toPx()),
-                            style = Stroke(width = 3.dp.toPx())
+                            style = Stroke(width = 2.5.dp.toPx())
+                        )
+                        val lineY = rect.top + 16.dp.toPx() + (rect.height - 32.dp.toPx()) * scanProgress
+                        drawLine(
+                            color = goldColor.copy(alpha = 0.75f),
+                            start = Offset(rect.left + 18.dp.toPx(), lineY),
+                            end = Offset(rect.right - 18.dp.toPx(), lineY),
+                            strokeWidth = 2.dp.toPx()
                         )
                     }
                 } else {
@@ -238,22 +265,24 @@ fun QrScannerModal(
                             imageVector = Icons.Outlined.QrCodeScanner,
                             contentDescription = "QR Scanner",
                             tint = MaterialTheme.colorScheme.secondary,
-                            modifier = Modifier.size(56.dp)
+                            modifier = Modifier.size(52.dp)
                         )
                         Spacer(modifier = Modifier.height(16.dp))
                         Text(
                             text = if (permissionDenied) {
-                                "Camera permission was denied. Grant permission or enter the Sawariya Seth URL below."
+                                "Camera permission was denied. Allow access or paste the Sawariya Seth URL below."
                             } else {
-                                "Requesting camera access to scan jewellery QR stickers..."
+                                "Requesting camera access to scan jewellery QR tags..."
                             },
                             style = MaterialTheme.typography.bodyLarge,
-                            color = Color.White
+                            color = Color.White,
+                            textAlign = TextAlign.Center
                         )
                         if (permissionDenied) {
                             Spacer(modifier = Modifier.height(16.dp))
                             Button(
                                 onClick = { permissionLauncher.launch(Manifest.permission.CAMERA) },
+                                shape = RoundedCornerShape(RadiusTokens.sm),
                                 modifier = Modifier.height(48.dp)
                             ) {
                                 Text("Allow Camera")
@@ -275,7 +304,7 @@ fun QrScannerModal(
                         onClick = onDismiss,
                         modifier = Modifier
                             .size(48.dp)
-                            .background(Color.Black.copy(alpha = 0.5f), RoundedCornerShape(12.dp))
+                            .background(Color.Black.copy(alpha = 0.45f), RoundedCornerShape(12.dp))
                             .testTag("close_scanner_button")
                     ) {
                         Icon(Icons.Default.Close, contentDescription = "Close scanner", tint = Color.White)
@@ -293,7 +322,7 @@ fun QrScannerModal(
                         },
                         modifier = Modifier
                             .size(48.dp)
-                            .background(Color.Black.copy(alpha = 0.5f), RoundedCornerShape(12.dp))
+                            .background(Color.Black.copy(alpha = 0.45f), RoundedCornerShape(12.dp))
                     ) {
                         Icon(
                             imageVector = if (torchEnabled) Icons.Default.FlashOn else Icons.Default.FlashOff,
@@ -303,12 +332,13 @@ fun QrScannerModal(
                     }
                 }
 
-                // Bottom URL Paste / Fallback Panel
+                // Bottom URL Paste / Fallback Panel (keyboard safe)
                 Surface(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .fillMaxWidth()
-                        .navigationBarsPadding(),
+                        .navigationBarsPadding()
+                        .imePadding(),
                     color = MaterialTheme.colorScheme.surface,
                     shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)
                 ) {
@@ -328,6 +358,7 @@ fun QrScannerModal(
                             onValueChange = { manualUrl = it },
                             placeholder = { Text("https://sawariyaseth.cc/item/...") },
                             singleLine = true,
+                            shape = RoundedCornerShape(RadiusTokens.sm),
                             colors = OutlinedTextFieldDefaults.colors(),
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -339,6 +370,7 @@ fun QrScannerModal(
                         ) {
                             OutlinedButton(
                                 onClick = onDismiss,
+                                shape = RoundedCornerShape(RadiusTokens.sm),
                                 modifier = Modifier
                                     .weight(1f)
                                     .height(48.dp)
@@ -352,6 +384,7 @@ fun QrScannerModal(
                                     }
                                 },
                                 enabled = manualUrl.isNotBlank(),
+                                shape = RoundedCornerShape(RadiusTokens.sm),
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = MaterialTheme.colorScheme.primary
                                 ),

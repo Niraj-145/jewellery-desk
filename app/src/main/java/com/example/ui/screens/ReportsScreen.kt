@@ -23,6 +23,7 @@ import androidx.compose.material.icons.outlined.Payments
 import androidx.compose.material3.DateRangePicker
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -49,9 +50,12 @@ import com.example.domain.FinancialMath
 import com.example.ui.components.EmptyStateCard
 import com.example.ui.components.KpiMetricCard
 import com.example.ui.components.LuxuryCard
+import com.example.ui.components.MonogramAvatar
+import com.example.ui.components.PageHeader
 import com.example.ui.components.SectionHeader
 import com.example.ui.theme.MutedGreen
 import com.example.ui.theme.MutedRed
+import com.example.ui.theme.SpacingTokens
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -94,22 +98,14 @@ fun ReportsScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background),
-        contentPadding = PaddingValues(16.dp),
+        contentPadding = PaddingValues(SpacingTokens.md),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         item {
-            Column {
-                Text(
-                    text = "Business Reports",
-                    style = MaterialTheme.typography.headlineMedium,
-                    color = MaterialTheme.colorScheme.primary
-                )
-                Text(
-                    text = "Sales, collections, and retailer-wise outstanding summary.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
+            PageHeader(
+                title = "Business Reports",
+                subtitle = "Sales, collections, and retailer-wise outstanding summary."
+            )
         }
 
         // Period Filter Chips
@@ -131,6 +127,10 @@ fun ReportsScreen(
                             else viewModel.setPeriod(period)
                         },
                         label = { Text(label) },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                            selectedLabelColor = MaterialTheme.colorScheme.primary
+                        ),
                         modifier = Modifier.height(40.dp)
                     )
                 }
@@ -260,10 +260,11 @@ fun ReportsScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(14.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
+                            .padding(SpacingTokens.sm),
+                        horizontalArrangement = Arrangement.spacedBy(SpacingTokens.sm),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
+                        MonogramAvatar(name = row.shopName)
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = row.shopName,

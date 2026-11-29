@@ -1,6 +1,9 @@
 package com.example.ui.screens
 
-import androidx.compose.foundation.background
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.scaleIn
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -17,14 +20,11 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.outlined.PersonAdd
-import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Storefront
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -41,11 +41,18 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.local.CustomerEntity
 import com.example.domain.FinancialMath
+import com.example.ui.components.CompactStatStrip
 import com.example.ui.components.CustomerFormDialog
 import com.example.ui.components.EmptyStateCard
 import com.example.ui.components.LuxuryCard
+import com.example.ui.components.MonogramAvatar
+import com.example.ui.components.PageHeader
+import com.example.ui.components.SearchInputField
+import com.example.ui.components.StatStripItem
 import com.example.ui.theme.MutedGreen
 import com.example.ui.theme.MutedRed
+import com.example.ui.theme.MotionTokens
+import com.example.ui.theme.SpacingTokens
 
 @Composable
 fun CustomersScreen(
@@ -69,13 +76,18 @@ fun CustomersScreen(
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         floatingActionButton = {
-            FloatingActionButton(
-                onClick = { showFormFor = true to null },
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary,
-                modifier = Modifier.testTag("add_customer_fab")
+            AnimatedVisibility(
+                visible = true,
+                enter = scaleIn(tween(MotionTokens.StandardDuration)) + fadeIn(tween(MotionTokens.StandardDuration))
             ) {
-                Icon(Icons.Default.Add, contentDescription = "Add Customer")
+                FloatingActionButton(
+                    onClick = { showFormFor = true to null },
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                    modifier = Modifier.testTag("add_customer_fab")
+                ) {
+                    Icon(Icons.Default.Add, contentDescription = "Add Customer")
+                }
             }
         }
     ) { innerPadding ->
@@ -83,34 +95,39 @@ fun CustomersScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding),
-            contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            contentPadding = PaddingValues(SpacingTokens.md),
+            verticalArrangement = Arrangement.spacedBy(SpacingTokens.sm)
         ) {
             item {
-                Column {
-                    Text(
-                        text = "Retailer Customers",
-                        style = MaterialTheme.typography.headlineMedium,
-                        color = MaterialTheme.colorScheme.primary
+                PageHeader(
+                    title = "Retailer Customers",
+                    subtitle = "${state.customers.size} wholesale accounts"
+                )
+            }
+
+            // Summary strip
+            item {
+                CompactStatStrip(
+                    items = listOf(
+                        StatStripItem(
+                            label = "Accounts",
+                            value = state.customers.size.toString()
+                        ),
+                        StatStripItem(
+                            label = "Total Outstanding",
+                            value = FinancialMath.formatInr(state.totalOutstandingPaise, state.currencySymbol),
+                            valueColor = if (state.totalOutstandingPaise > 0) MutedRed else MutedGreen
+                        )
                     )
-                    Text(
-                        text = "${state.customers.size} accounts • Total Outstanding: ${FinancialMath.formatInr(state.totalOutstandingPaise, state.currencySymbol)}",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
+                )
             }
 
             item {
-                OutlinedTextField(
-                    value = state.searchQuery,
-                    onValueChange = viewModel::setSearchQuery,
-                    placeholder = { Text("Search shop name, owner, mobile, or ID...") },
-                    leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
-                    singleLine = true,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("customers_search_input")
+                SearchInputField(
+                    query = state.searchQuery,
+                    onQueryChange = viewModel::setSearchQuery,
+                    placeholder = "Search shop name, owner, mobile, or ID...",
+                    modifier = Modifier.testTag("customers_search_input")
                 )
             }
 
@@ -139,22 +156,19 @@ fun CustomersScreen(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(14.dp),
+                                .padding(SpacingTokens.sm),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
+                            horizontalArrangement = Arrangement.spacedBy(SpacingTokens.sm)
                         ) {
+                            MonogramAvatar(name = item.customer.shopName)
+
                             Column(modifier = Modifier.weight(1f)) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                ) {
-                                    Text(
-                                        text = item.customer.shopName,
-                                        style = MaterialTheme.typography.titleMedium,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
+                                Text(
+                                    text = item.customer.shopName,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
                                 Text(
                                     text = "${item.customer.displayCustomerId} • ${item.customer.ownerName} • ${item.customer.phone}",
                                     style = MaterialTheme.typography.bodySmall,
@@ -168,27 +182,29 @@ fun CustomersScreen(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Column(horizontalAlignment = Alignment.End) {
-                                    Text(
-                                        text = FinancialMath.formatInr(item.outstandingPaise, state.currencySymbol),
-                                        style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
-                                        fontWeight = FontWeight.Bold,
-                                        color = if (item.outstandingPaise > 0L) MutedRed else MutedGreen
-                                    )
-                                    Text(
-                                        text = if (item.outstandingPaise > 0L) "Due" else "Settled",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                                Spacer(modifier = Modifier.width(4.dp))
-                                IconButton(
-                                    onClick = { showFormFor = true to item.customer },
-                                    modifier = Modifier.size(48.dp)
-                                ) {
-                                    Icon(Icons.Outlined.Edit, contentDescription = "Edit ${item.customer.shopName}")
-                                }
+
+                            Column(horizontalAlignment = Alignment.End) {
+                                Text(
+                                    text = FinancialMath.formatInr(item.outstandingPaise, state.currencySymbol),
+                                    style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (item.outstandingPaise > 0L) MutedRed else MutedGreen
+                                )
+                                Text(
+                                    text = if (item.outstandingPaise > 0L) "Due" else "Settled",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            IconButton(
+                                onClick = { showFormFor = true to item.customer },
+                                modifier = Modifier.size(40.dp)
+                            ) {
+                                Icon(
+                                    Icons.Outlined.Edit,
+                                    contentDescription = "Edit ${item.customer.shopName}",
+                                    modifier = Modifier.size(18.dp)
+                                )
                             }
                         }
                     }

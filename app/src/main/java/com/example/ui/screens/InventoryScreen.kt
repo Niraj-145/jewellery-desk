@@ -66,15 +66,21 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.local.InventoryStatus
 import com.example.domain.DateUtils
 import com.example.domain.FinancialMath
+import com.example.ui.components.AdaptiveModalContainer
 import com.example.ui.components.EmptyStateCard
+import com.example.ui.components.FeedbackBanner
 import com.example.ui.components.KpiMetricCard
 import com.example.ui.components.LuxuryCard
+import com.example.ui.components.PageHeader
 import com.example.ui.components.QrScannerModal
+import com.example.ui.components.SearchInputField
 import com.example.ui.theme.AmberContainer
 import com.example.ui.theme.BurgundyContainer
 import com.example.ui.theme.DeepBurgundy
 import com.example.ui.theme.GreenContainer
 import com.example.ui.theme.MutedGreen
+import com.example.ui.theme.RadiusTokens
+import com.example.ui.theme.SpacingTokens
 import com.example.ui.theme.WarmAmber
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -227,43 +233,30 @@ fun InventoryScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background),
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        contentPadding = PaddingValues(SpacingTokens.md),
+        verticalArrangement = Arrangement.spacedBy(SpacingTokens.sm)
     ) {
         // Header + Scan New Item CTA
         item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "Jewellery Inventory",
-                        style = MaterialTheme.typography.headlineMedium,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                    Text(
-                        text = "Scan QR tags to save stock & link directly to bills",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+            PageHeader(
+                title = "Jewellery Inventory",
+                subtitle = "Scan QR tags to save stock & link directly to bills",
+                trailingContent = {
+                    Button(
+                        onClick = { showQrScanner = true },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.primary
+                        ),
+                        modifier = Modifier
+                            .height(48.dp)
+                            .testTag("inventory_scan_new_item_button")
+                    ) {
+                        Icon(Icons.Default.QrCodeScanner, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Scan New Item")
+                    }
                 }
-                Spacer(modifier = Modifier.width(8.dp))
-                Button(
-                    onClick = { showQrScanner = true },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.primary
-                    ),
-                    modifier = Modifier
-                        .height(48.dp)
-                        .testTag("inventory_scan_new_item_button")
-                ) {
-                    Icon(Icons.Default.QrCodeScanner, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text("Scan New Item")
-                }
-            }
+            )
         }
 
         if (state.isFetchingProduct) {
@@ -288,34 +281,11 @@ fun InventoryScreen(
 
         state.scanErrorBanner?.let { banner ->
             item {
-                Surface(
-                    color = MaterialTheme.colorScheme.errorContainer,
-                    shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Icon(
-                            Icons.Outlined.WarningAmber,
-                            contentDescription = "Scan Error",
-                            tint = MaterialTheme.colorScheme.error
-                        )
-                        Text(
-                            text = banner,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onErrorContainer,
-                            modifier = Modifier.weight(1f)
-                        )
-                        TextButton(onClick = viewModel::dismissScanPrompts) {
-                            Text("Dismiss")
-                        }
-                    }
-                }
+                FeedbackBanner(
+                    message = banner,
+                    isError = true,
+                    onDismiss = viewModel::dismissScanPrompts
+                )
             }
         }
 
@@ -365,15 +335,11 @@ fun InventoryScreen(
 
         // Search
         item {
-            OutlinedTextField(
-                value = state.searchQuery,
-                onValueChange = viewModel::setSearchQuery,
-                placeholder = { Text("Search by item name, ref ID, or QR URL...") },
-                leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
-                singleLine = true,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("inventory_search_input")
+            SearchInputField(
+                query = state.searchQuery,
+                onQueryChange = viewModel::setSearchQuery,
+                placeholder = "Search by item name, ref ID, or QR URL...",
+                modifier = Modifier.testTag("inventory_search_input")
             )
         }
 
@@ -570,129 +536,138 @@ private fun InventoryVerificationDialog(
     var notes by remember(prompt) { mutableStateOf(prompt.notes) }
     var errorMsg by remember { mutableStateOf<String?>(null) }
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Verify & Save to Inventory") },
-        text = {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+    AdaptiveModalContainer(
+        title = "Verify & Save to Inventory",
+        subtitle = prompt.productRefId?.let { "Product Reference #$it" } ?: "Review scanned product details",
+        onDismiss = onDismiss,
+        footer = {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                if (!prompt.infoMessage.isNullOrBlank()) {
-                    Surface(
-                        color = AmberContainer,
-                        shape = RoundedCornerShape(8.dp),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text(
-                            text = prompt.infoMessage,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = Color(0xFF5D3E0A),
-                            modifier = Modifier.padding(10.dp)
-                        )
-                    }
+                OutlinedButton(
+                    onClick = onDismiss,
+                    shape = RoundedCornerShape(RadiusTokens.sm),
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(48.dp)
+                ) {
+                    Text("Cancel")
                 }
-
+                Button(
+                    onClick = {
+                        val ok = onSave(name, category, weight, otherDetails, notes)
+                        if (!ok) {
+                            errorMsg = "Enter a valid Item Name and Net Weight (> 0 g)."
+                        }
+                    },
+                    enabled = !isSaving,
+                    shape = RoundedCornerShape(RadiusTokens.sm),
+                    modifier = Modifier
+                        .weight(1.4f)
+                        .height(48.dp)
+                        .testTag("save_to_inventory_button")
+                ) {
+                    Text(if (isSaving) "Saving..." else "Save to Inventory")
+                }
+            }
+        }
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            if (!prompt.infoMessage.isNullOrBlank()) {
                 Surface(
-                    color = MaterialTheme.colorScheme.surfaceVariant,
+                    color = AmberContainer,
                     shape = RoundedCornerShape(8.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Column(modifier = Modifier.padding(10.dp)) {
-                        Text(
-                            text = "QR / Product URL",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                        Text(
-                            text = prompt.productUrl,
-                            style = MaterialTheme.typography.bodySmall,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        if (!prompt.productRefId.isNullOrBlank()) {
-                            Text(
-                                text = "Product Reference ID: #${prompt.productRefId}",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-                }
-
-                OutlinedTextField(
-                    value = name,
-                    onValueChange = { name = it; errorMsg = null },
-                    label = { Text("Item Name *") },
-                    singleLine = true,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("verify_inventory_name_input")
-                )
-                OutlinedTextField(
-                    value = weight,
-                    onValueChange = { weight = it; errorMsg = null },
-                    label = { Text("Net Weight (grams) *") },
-                    placeholder = { Text("e.g., 2.450") },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("verify_inventory_weight_input")
-                )
-                OutlinedTextField(
-                    value = category,
-                    onValueChange = { category = it },
-                    label = { Text("Category (if available)") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                OutlinedTextField(
-                    value = otherDetails,
-                    onValueChange = { otherDetails = it },
-                    label = { Text("Other Product Details") },
-                    maxLines = 2,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                OutlinedTextField(
-                    value = notes,
-                    onValueChange = { notes = it },
-                    label = { Text("Notes (Optional)") },
-                    maxLines = 2,
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                if (errorMsg != null) {
                     Text(
-                        text = errorMsg!!,
+                        text = prompt.infoMessage,
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error
+                        color = Color(0xFF5D3E0A),
+                        modifier = Modifier.padding(10.dp)
                     )
                 }
             }
-        },
-        confirmButton = {
-            Button(
-                onClick = {
-                    val ok = onSave(name, category, weight, otherDetails, notes)
-                    if (!ok) {
-                        errorMsg = "Enter a valid Item Name and Net Weight (> 0 g)."
-                    }
-                },
-                enabled = !isSaving,
-                modifier = Modifier
-                    .height(48.dp)
-                    .testTag("save_to_inventory_button")
+            FeedbackBanner(message = errorMsg, isError = true)
+
+            Surface(
+                color = MaterialTheme.colorScheme.surfaceVariant,
+                shape = RoundedCornerShape(8.dp),
+                modifier = Modifier.fillMaxWidth()
             ) {
-                Text("Save to Inventory")
+                Column(modifier = Modifier.padding(10.dp)) {
+                    Text(
+                        text = "QR / Product URL",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Text(
+                        text = prompt.productUrl,
+                        style = MaterialTheme.typography.bodySmall,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    if (!prompt.productRefId.isNullOrBlank()) {
+                        Text(
+                            text = "Product Reference ID: #${prompt.productRefId}",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
             }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss, modifier = Modifier.height(48.dp)) {
-                Text("Cancel")
-            }
+
+            OutlinedTextField(
+                value = name,
+                onValueChange = { name = it; errorMsg = null },
+                label = { Text("Item Name *") },
+                singleLine = true,
+                shape = RoundedCornerShape(RadiusTokens.sm),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("verify_inventory_name_input")
+            )
+            OutlinedTextField(
+                value = weight,
+                onValueChange = { weight = it; errorMsg = null },
+                label = { Text("Net Weight (grams) *") },
+                placeholder = { Text("e.g., 2.450") },
+                singleLine = true,
+                shape = RoundedCornerShape(RadiusTokens.sm),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("verify_inventory_weight_input")
+            )
+            OutlinedTextField(
+                value = category,
+                onValueChange = { category = it },
+                label = { Text("Category (if available)") },
+                singleLine = true,
+                shape = RoundedCornerShape(RadiusTokens.sm),
+                modifier = Modifier.fillMaxWidth()
+            )
+            OutlinedTextField(
+                value = otherDetails,
+                onValueChange = { otherDetails = it },
+                label = { Text("Other Product Details") },
+                maxLines = 2,
+                shape = RoundedCornerShape(RadiusTokens.sm),
+                modifier = Modifier.fillMaxWidth()
+            )
+            OutlinedTextField(
+                value = notes,
+                onValueChange = { notes = it },
+                label = { Text("Notes (Optional)") },
+                maxLines = 2,
+                shape = RoundedCornerShape(RadiusTokens.sm),
+                modifier = Modifier.fillMaxWidth()
+            )
         }
-    )
+    }
 }
