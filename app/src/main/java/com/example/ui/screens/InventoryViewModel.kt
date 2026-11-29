@@ -267,7 +267,7 @@ class InventoryViewModel(
                                 productRefId = result.productRefId,
                                 itemName = result.suggestedName,
                                 category = result.category,
-                                weightText = "",
+                                weightText = result.suggestedWeightText,
                                 otherDetails = result.otherDetails,
                                 imageUrl = result.imageUrl,
                                 notes = "",

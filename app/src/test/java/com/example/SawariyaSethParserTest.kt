@@ -98,4 +98,46 @@ class SawariyaSethParserTest {
             assertEquals("https://otherjeweller.in/tag/9901", partial.normalizedUrl)
             assertEquals("", partial.suggestedName)
         }
+
+    @Test
+    fun `parses real multi-segment sawariyaseth QR tag and breadcrumb category`() {
+        val qrTag = "sawariyaseth.cc/592045/RKER3994/1.600/js"
+        assertEquals(
+            "https://sawariyaseth.cc/592045/RKER3994/1.600/js",
+            service.normalizeAndValidateUrl(qrTag)
+        )
+        assertEquals("592045", service.extractProductRefId(qrTag))
+
+        val htmlWithBreadcrumb = """
+            <!DOCTYPE html>
+            <html>
+            <head><title>RKER3994 | Sawariya Seth Jewellery</title></head>
+            <body>
+              <div id="breadcrumb" class="pt-3">
+                <ul>
+                  <li class="first"><a href="https://sawariyaseth.cc"><span>HOME</span></a></li>
+                  <li class="first"><a href="https://sawariyaseth.cc/items?category_id=225"><span>EARRING</span></a></li>
+                  <li><span>RKER3994</span></li>
+                </ul>
+              </div>
+              <div class="shop-product-single-title"><h2 class="title fs_24 mb-2">RKER3994</h2></div>
+              <div id="pricebreakup">
+                <table class="table">
+                  <tbody>
+                    <tr><td>_ Gold</td><td>8703.3</td><td>1.600 g</td><td>₹13,925.28</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </body>
+            </html>
+        """.trimIndent()
+
+        val result = service.parseHtml("https://sawariyaseth.cc/item/592045", htmlWithBreadcrumb)
+        assertTrue(result is SawariyaFetchResult.Success)
+        val product = (result as SawariyaFetchResult.Success).product
+        assertEquals("592045", product.productRefId)
+        assertEquals("RKER3994", product.itemName)
+        assertEquals("EARRING", product.category)
+        assertEquals(1_600_000L, product.netWeightUg)
+    }
 }

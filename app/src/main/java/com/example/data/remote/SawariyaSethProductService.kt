@@ -27,6 +27,7 @@ sealed interface SawariyaFetchResult {
         val normalizedUrl: String,
         val productRefId: String? = null,
         val suggestedName: String = "",
+        val suggestedWeightText: String = "",
         val category: String? = null,
         val imageUrl: String? = null,
         val otherDetails: String = "",
@@ -97,15 +98,56 @@ class SawariyaSethProductService(
         }
     }
 
+    private data class UrlEmbeddedMeta(
+        val refId: String,
+        val itemName: String,
+        val weightText: String
+    )
+
+    private fun parseSawariyaTagPath(url: String): UrlEmbeddedMeta? {
+        return try {
+            val uri = java.net.URI(extractUrlFromRawQr(url).let {
+                if (it.startsWith("http://", true) || it.startsWith("https://", true)) it else "https://$it"
+            })
+            val host = uri.host?.lowercase() ?: return null
+            if (host !in ALLOWED_HOSTS) return null
+            val segs = uri.path.orEmpty().trim('/').split('/').filter { it.isNotBlank() }
+            // Matches QR tag format: sawariyaseth.cc/592045/RKER3994/1.600/js
+            if (segs.size >= 3 && segs[0].all(Char::isDigit)) {
+                val refId = segs[0]
+                val sku = segs[1].takeIf { it.lowercase() !in GENERIC_SEGMENTS }.orEmpty()
+                val rawWt = segs[2]
+                val parsedUg = FinancialMath.parseGramsToUg(rawWt)
+                val wtText = if (parsedUg != null && parsedUg > 0L) {
+                    FinancialMath.ugToPlainGramsString(parsedUg)
+                } else ""
+                if (sku.isNotBlank() || wtText.isNotBlank()) {
+                    return UrlEmbeddedMeta(refId = refId, itemName = sku, weightText = wtText)
+                }
+            }
+            null
+        } catch (_: Exception) {
+            null
+        }
+    }
+
     fun extractProductRefId(url: String): String? {
         val cleanUrl = extractUrlFromRawQr(url)
         return try {
-            val uri = java.net.URI(cleanUrl)
+            val uri = java.net.URI(
+                if (cleanUrl.startsWith("http://", true) || cleanUrl.startsWith("https://", true)) cleanUrl
+                else if (cleanUrl.startsWith("sawariyaseth.cc", true) || cleanUrl.startsWith("www.sawariyaseth.cc", true)) "https://$cleanUrl"
+                else cleanUrl
+            )
             val pathOnly = uri.path.orEmpty().trimEnd('/')
             val match = ITEM_ID_REGEX.find(pathOnly)
             if (match != null) {
                 val candidate = match.groupValues[1]
                 if (candidate.lowercase() !in GENERIC_SEGMENTS) return candidate
+            }
+            val segs = pathOnly.trim('/').split('/').filter { it.isNotBlank() }
+            if (segs.size >= 2 && segs[0].length >= 4 && segs[0].all(Char::isDigit)) {
+                return segs[0]
             }
             val query = uri.rawQuery
             if (!query.isNullOrBlank()) {
@@ -135,6 +177,19 @@ class SawariyaSethProductService(
                 reason = "Non-Sawariya Seth QR detected. Enter or verify item details manually."
             )
         val refId = extractProductRefId(validUrl)
+        val embeddedMeta = parseSawariyaTagPath(validUrl)
+
+        fun fallbackPartial(reason: String) = SawariyaFetchResult.PartialOrFailure(
+            normalizedUrl = validUrl,
+            productRefId = embeddedMeta?.refId ?: refId,
+            suggestedName = embeddedMeta?.itemName.orEmpty(),
+            suggestedWeightText = embeddedMeta?.weightText.orEmpty(),
+            reason = if (embeddedMeta != null) {
+                "$reason Prefilled details from QR tag — please verify before saving."
+            } else {
+                reason
+            }
+        )
 
         try {
             val request = Request.Builder()
@@ -148,40 +203,31 @@ class SawariyaSethProductService(
 
             client.newCall(request).execute().use { response ->
                 if (!response.isSuccessful) {
-                    return@withContext SawariyaFetchResult.PartialOrFailure(
-                        normalizedUrl = validUrl,
-                        productRefId = refId,
-                        reason = "Website returned HTTP ${response.code}. Enter item details manually."
-                    )
+                    return@withContext fallbackPartial("Website returned HTTP ${response.code}.")
                 }
 
                 val finalResolvedUrl = response.request.url.toString()
                 val finalPath = response.request.url.encodedPath
                 if (finalPath == "/" || finalPath.contains("login", ignoreCase = true)) {
-                    return@withContext SawariyaFetchResult.PartialOrFailure(
-                        normalizedUrl = validUrl,
-                        productRefId = refId,
-                        reason = "QR link redirected to homepage or login. Enter item details manually."
-                    )
+                    return@withContext fallbackPartial("QR link redirected to homepage or login.")
                 }
 
                 val html = response.body?.string().orEmpty()
                 if (html.isBlank()) {
-                    return@withContext SawariyaFetchResult.PartialOrFailure(
-                        normalizedUrl = validUrl,
-                        productRefId = refId,
-                        reason = "Product page returned empty content. Enter details manually."
-                    )
+                    return@withContext fallbackPartial("Product page returned empty content.")
                 }
                 val canonicalResultUrl = normalizeAndValidateUrl(finalResolvedUrl) ?: validUrl
-                parseHtml(canonicalResultUrl, html)
+                when (val parsed = parseHtml(canonicalResultUrl, html)) {
+                    is SawariyaFetchResult.Success -> parsed
+                    is SawariyaFetchResult.PartialOrFailure -> parsed.copy(
+                        suggestedName = parsed.suggestedName.ifBlank { embeddedMeta?.itemName.orEmpty() },
+                        suggestedWeightText = parsed.suggestedWeightText.ifBlank { embeddedMeta?.weightText.orEmpty() },
+                        productRefId = parsed.productRefId ?: embeddedMeta?.refId
+                    )
+                }
             }
         } catch (e: Exception) {
-            SawariyaFetchResult.PartialOrFailure(
-                normalizedUrl = validUrl,
-                productRefId = refId,
-                reason = "Could not reach sawariyaseth.cc (${e.localizedMessage ?: "network error"}). Use manual entry."
-            )
+            fallbackPartial("Could not reach sawariyaseth.cc (${e.localizedMessage ?: "network error"}).")
         }
     }
 
@@ -208,13 +254,15 @@ class SawariyaSethProductService(
         // Extract optional category or product details if present (never invent)
         var detectedCategory: String? = null
         val otherDetailParts = mutableListOf<String>()
-        val detailRows = doc.select("#productdetails tr, #productdetails li, .product-details tr, .breadcrumb li")
+        val detailRows = doc.select("#productdetails tr, #productdetails li, .product-details tr, #breadcrumb li, .breadcrumb li")
         var netWeightStr: String? = null
 
         for (row in detailRows) {
             val rowText = row.text().trim()
             if (rowText.isBlank()) continue
-            if (row.hasClass("breadcrumb-item") || row.parent()?.hasClass("breadcrumb") == true) {
+            val isBreadcrumb = row.hasClass("breadcrumb-item") ||
+                row.parents().any { it.id() == "breadcrumb" || it.hasClass("breadcrumb") }
+            if (isBreadcrumb) {
                 if (!rowText.equals("Home", ignoreCase = true) && !rowText.equals(itemName, ignoreCase = true)) {
                     detectedCategory = rowText
                 }
