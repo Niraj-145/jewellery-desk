@@ -53,6 +53,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -133,13 +134,15 @@ fun NewBillScreen(
 
     val manualPrompt = state.manualEntryPrompt
     if (manualPrompt != null) {
-        ManualItemEntryDialog(
-            prompt = manualPrompt,
-            onDismiss = { viewModel.dismissManualEntry() },
-            onSave = { name, url, weight, notes ->
-                viewModel.saveManualItem(name, url, weight, notes)
-            }
-        )
+        key(manualPrompt) {
+            ManualItemEntryDialog(
+                prompt = manualPrompt,
+                onDismiss = { viewModel.dismissManualEntry() },
+                onSave = { name, url, weight, notes ->
+                    viewModel.saveManualItem(name, url, weight, notes)
+                }
+            )
+        }
     }
 
     state.duplicateInventoryPrompt?.let { dup ->
@@ -213,32 +216,35 @@ fun NewBillScreen(
     }
 
     state.scannedVerifyPrompt?.let { scanned ->
-        NewBillScannedVerifyDialog(
-            prompt = scanned,
-            onDismiss = viewModel::dismissScannedPrompt,
-            onSaveToInventoryAndAdd = { name, category, weightText, otherDetails, notes ->
-                viewModel.saveScannedToInventoryAndAddToBill(
-                    productUrl = scanned.productUrl,
-                    productRefId = scanned.productRefId,
-                    itemName = name,
-                    category = category,
-                    netWeightText = weightText,
-                    otherDetails = otherDetails,
-                    imageUrl = scanned.imageUrl,
-                    notes = notes
-                )
-            },
-            onAddWithoutSaving = { name, weightText, notes ->
-                viewModel.addScannedWithoutSavingToInventory(
-                    productUrl = scanned.productUrl,
-                    productRefId = scanned.productRefId,
-                    itemName = name,
-                    netWeightText = weightText,
-                    imageUrl = scanned.imageUrl,
-                    notes = notes
-                )
-            }
-        )
+        key(scanned) {
+            NewBillScannedVerifyDialog(
+                prompt = scanned,
+                isSaving = state.isSavingScannedItem,
+                onDismiss = viewModel::dismissScannedPrompt,
+                onSaveToInventoryAndAdd = { name, category, weightText, otherDetails, notes ->
+                    viewModel.saveScannedToInventoryAndAddToBill(
+                        productUrl = scanned.productUrl,
+                        productRefId = scanned.productRefId,
+                        itemName = name,
+                        category = category,
+                        netWeightText = weightText,
+                        otherDetails = otherDetails,
+                        imageUrl = scanned.imageUrl,
+                        notes = notes
+                    )
+                },
+                onAddWithoutSaving = { name, weightText, notes ->
+                    viewModel.addScannedWithoutSavingToInventory(
+                        productUrl = scanned.productUrl,
+                        productRefId = scanned.productRefId,
+                        itemName = name,
+                        netWeightText = weightText,
+                        imageUrl = scanned.imageUrl,
+                        notes = notes
+                    )
+                }
+            )
+        }
     }
 
     if (showInventoryPicker) {
@@ -1034,7 +1040,7 @@ private fun ManualItemEntryDialog(
                     value = name,
                     onValueChange = { name = it; errorMsg = null },
                     label = { Text("Item Name / Description *") },
-                    placeholder = { Text("e.g., Gold Ring RKPE0165") },
+                    placeholder = { Text("e.g., Gold Ring / Item SKU") },
                     singleLine = true,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -1044,7 +1050,7 @@ private fun ManualItemEntryDialog(
                     value = weight,
                     onValueChange = { weight = it; errorMsg = null },
                     label = { Text("Net Weight (grams) *") },
-                    placeholder = { Text("e.g., 0.434") },
+                    placeholder = { Text("e.g., 2.450") },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     modifier = Modifier
@@ -1238,6 +1244,7 @@ private fun InventoryPickerDialog(
 @Composable
 private fun NewBillScannedVerifyDialog(
     prompt: NewBillScannedPrompt,
+    isSaving: Boolean,
     onDismiss: () -> Unit,
     onSaveToInventoryAndAdd: (
         name: String,
@@ -1315,7 +1322,7 @@ private fun NewBillScannedVerifyDialog(
                     value = weight,
                     onValueChange = { weight = it; errorMsg = null },
                     label = { Text("Net Weight (grams) *") },
-                    placeholder = { Text("e.g., 0.434") },
+                    placeholder = { Text("e.g., 2.450") },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     modifier = Modifier.fillMaxWidth()
@@ -1355,12 +1362,13 @@ private fun NewBillScannedVerifyDialog(
                         val ok = onSaveToInventoryAndAdd(name, category, weight, otherDetails, notes)
                         if (!ok) errorMsg = "Enter a valid Item Name and Net Weight (> 0 g)."
                     },
+                    enabled = !isSaving,
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(48.dp)
                         .testTag("save_to_inventory_and_add_button")
                 ) {
-                    Text("Save to Inventory & Add to Bill")
+                    Text(if (isSaving) "Saving..." else "Save to Inventory & Add to Bill")
                 }
 
                 OutlinedButton(
@@ -1368,6 +1376,7 @@ private fun NewBillScannedVerifyDialog(
                         val ok = onAddWithoutSaving(name, weight, notes)
                         if (!ok) errorMsg = "Enter a valid Item Name and Net Weight (> 0 g)."
                     },
+                    enabled = !isSaving,
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(48.dp)

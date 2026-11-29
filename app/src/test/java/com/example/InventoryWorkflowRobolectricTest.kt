@@ -300,4 +300,58 @@ class InventoryWorkflowRobolectricTest {
         assertEquals(InventoryStatus.AVAILABLE.code, restored.status)
         assertNull(restored.linkedBillId)
     }
+
+    @Test
+    fun `distinct jeweller URLs and query-param items never falsely collide with reference item`() = runBlocking {
+        val first = repository.saveInventoryItem(
+            productUrl = "https://sawariyaseth.cc/item/590268",
+            productRefId = null,
+            itemName = "RKPE0165",
+            category = null,
+            netWeightUg = 434_000L,
+            otherDetails = "",
+            imageUrl = null,
+            notes = ""
+        )
+        assertTrue(first is SaveInventoryResult.Saved)
+
+        // External jeweller URL with same numeric suffix should NOT collide with sawariyaseth.cc/item/590268
+        assertNull(repository.findDuplicateInventoryItem("https://otherjeweller.in/item/590268"))
+        val second = repository.saveInventoryItem(
+            productUrl = "https://otherjeweller.in/item/590268",
+            productRefId = null,
+            itemName = "Other Jeweller Ring",
+            category = "Ring",
+            netWeightUg = 1_500_000L,
+            otherDetails = "",
+            imageUrl = null,
+            notes = ""
+        )
+        assertTrue(second is SaveInventoryResult.Saved)
+
+        // Query-param URLs under /item/view?id=... must extract 101 and 102 separately
+        val third = repository.saveInventoryItem(
+            productUrl = "https://sawariyaseth.cc/item/view?id=101",
+            productRefId = null,
+            itemName = "Chain 101",
+            category = null,
+            netWeightUg = 2_100_000L,
+            otherDetails = "",
+            imageUrl = null,
+            notes = ""
+        )
+        val fourth = repository.saveInventoryItem(
+            productUrl = "https://sawariyaseth.cc/item/view?id=102",
+            productRefId = null,
+            itemName = "Chain 102",
+            category = null,
+            netWeightUg = 3_200_000L,
+            otherDetails = "",
+            imageUrl = null,
+            notes = ""
+        )
+        assertTrue(third is SaveInventoryResult.Saved)
+        assertTrue(fourth is SaveInventoryResult.Saved)
+        assertEquals(4, repository.observeAllInventory().first().size)
+    }
 }

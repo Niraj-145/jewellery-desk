@@ -259,31 +259,21 @@ class InventoryViewModel(
                     }
                 }
                 is SawariyaFetchResult.PartialOrFailure -> {
-                    val isInvalidUrl = repository.normalizeQrUrl(trimmed) == null
-                    if (isInvalidUrl) {
-                        scanState.update {
-                            it.copy(
-                                isFetchingProduct = false,
-                                scanErrorBanner = result.reason
+                    scanState.update {
+                        it.copy(
+                            isFetchingProduct = false,
+                            verifyPrompt = InventoryVerifyPrompt(
+                                productUrl = result.normalizedUrl.ifBlank { trimmed },
+                                productRefId = result.productRefId,
+                                itemName = result.suggestedName,
+                                category = result.category,
+                                weightText = "",
+                                otherDetails = result.otherDetails,
+                                imageUrl = result.imageUrl,
+                                notes = "",
+                                infoMessage = result.reason
                             )
-                        }
-                    } else {
-                        scanState.update {
-                            it.copy(
-                                isFetchingProduct = false,
-                                verifyPrompt = InventoryVerifyPrompt(
-                                    productUrl = result.normalizedUrl,
-                                    productRefId = result.productRefId,
-                                    itemName = result.suggestedName,
-                                    category = result.category,
-                                    weightText = "",
-                                    otherDetails = result.otherDetails,
-                                    imageUrl = result.imageUrl,
-                                    notes = "",
-                                    infoMessage = result.reason
-                                )
-                            )
-                        }
+                        )
                     }
                 }
             }

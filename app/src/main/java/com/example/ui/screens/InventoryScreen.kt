@@ -49,6 +49,7 @@ import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -201,23 +202,25 @@ fun InventoryScreen(
     }
 
     state.verifyPrompt?.let { prompt ->
-        InventoryVerificationDialog(
-            prompt = prompt,
-            isSaving = state.isSaving,
-            onDismiss = viewModel::dismissScanPrompts,
-            onSave = { name, category, weightText, otherDetails, notes ->
-                viewModel.saveScannedInventoryItem(
-                    productUrl = prompt.productUrl,
-                    productRefId = prompt.productRefId,
-                    itemName = name,
-                    category = category,
-                    weightText = weightText,
-                    otherDetails = otherDetails,
-                    imageUrl = prompt.imageUrl,
-                    notes = notes
-                )
-            }
-        )
+        key(prompt) {
+            InventoryVerificationDialog(
+                prompt = prompt,
+                isSaving = state.isSaving,
+                onDismiss = viewModel::dismissScanPrompts,
+                onSave = { name, category, weightText, otherDetails, notes ->
+                    viewModel.saveScannedInventoryItem(
+                        productUrl = prompt.productUrl,
+                        productRefId = prompt.productRefId,
+                        itemName = name,
+                        category = category,
+                        weightText = weightText,
+                        otherDetails = otherDetails,
+                        imageUrl = prompt.imageUrl,
+                        notes = notes
+                    )
+                }
+            )
+        }
     }
 
     LazyColumn(
@@ -632,7 +635,7 @@ private fun InventoryVerificationDialog(
                     value = weight,
                     onValueChange = { weight = it; errorMsg = null },
                     label = { Text("Net Weight (grams) *") },
-                    placeholder = { Text("e.g., 0.434") },
+                    placeholder = { Text("e.g., 2.450") },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     modifier = Modifier

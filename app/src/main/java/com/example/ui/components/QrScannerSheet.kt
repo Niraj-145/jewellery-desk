@@ -93,6 +93,7 @@ fun QrScannerModal(
     var permissionDenied by remember { mutableStateOf(false) }
     var torchEnabled by remember { mutableStateOf(false) }
     var boundCamera by remember { mutableStateOf<Camera?>(null) }
+    var boundProvider by remember { mutableStateOf<ProcessCameraProvider?>(null) }
     var manualUrl by remember { mutableStateOf("") }
     val detectedOnce = remember { AtomicBoolean(false) }
 
@@ -129,8 +130,13 @@ fun QrScannerModal(
 
                     DisposableEffect(Unit) {
                         onDispose {
+                            detectedOnce.set(true)
+                            try {
+                                boundProvider?.unbindAll()
+                            } catch (_: Exception) {
+                            }
                             scanner.close()
-                            cameraExecutor.shutdown()
+                            cameraExecutor.shutdownNow()
                         }
                     }
 
@@ -141,6 +147,10 @@ fun QrScannerModal(
                             val cameraProviderFuture = ProcessCameraProvider.getInstance(ctx)
                             cameraProviderFuture.addListener({
                                 val cameraProvider = cameraProviderFuture.get()
+                                if (detectedOnce.get()) {
+                                    return@addListener
+                                }
+                                boundProvider = cameraProvider
                                 val preview = Preview.Builder().build().also {
                                     it.surfaceProvider = previewView.surfaceProvider
                                 }
@@ -316,7 +326,7 @@ fun QrScannerModal(
                         OutlinedTextField(
                             value = manualUrl,
                             onValueChange = { manualUrl = it },
-                            placeholder = { Text("https://sawariyaseth.cc/item/590268") },
+                            placeholder = { Text("https://sawariyaseth.cc/item/...") },
                             singleLine = true,
                             colors = OutlinedTextFieldDefaults.colors(),
                             modifier = Modifier

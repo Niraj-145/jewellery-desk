@@ -189,9 +189,13 @@ class JewelleryRepository(
         productService.fetchProduct(url)
 
     suspend fun findDuplicateInventoryItem(rawUrlOrRef: String): InventoryItemEntity? {
-        val normalized = productService.normalizeAndValidateUrl(rawUrlOrRef) ?: rawUrlOrRef.trim()
-        val refId = productService.extractProductRefId(normalized)
-        return inventoryDao.findDuplicate(normalized, refId)
+        val extracted = productService.extractUrlFromRawQr(rawUrlOrRef)
+        val normalizedSawariya = productService.normalizeAndValidateUrl(extracted)
+        val lookupUrl = normalizedSawariya ?: extracted
+        val isExternalHttpUrl = normalizedSawariya == null &&
+            (lookupUrl.startsWith("http://", ignoreCase = true) || lookupUrl.startsWith("https://", ignoreCase = true))
+        val refId = if (isExternalHttpUrl) null else productService.extractProductRefId(lookupUrl)
+        return inventoryDao.findDuplicate(lookupUrl, refId)
     }
 
     suspend fun saveInventoryItem(
@@ -206,12 +210,17 @@ class JewelleryRepository(
     ): SaveInventoryResult {
         require(itemName.isNotBlank()) { "Item name is required." }
         require(netWeightUg > 0L) { "Net weight must be greater than zero." }
-        val canonicalUrl = productService.normalizeAndValidateUrl(productUrl) ?: productUrl.trim()
+        val extracted = productService.extractUrlFromRawQr(productUrl)
+        val normalizedSawariya = productService.normalizeAndValidateUrl(extracted)
+        val canonicalUrl = normalizedSawariya ?: extracted
         require(canonicalUrl.isNotBlank()) { "Product URL is required." }
+        val isExternalHttpUrl = normalizedSawariya == null &&
+            (canonicalUrl.startsWith("http://", ignoreCase = true) || canonicalUrl.startsWith("https://", ignoreCase = true))
         val resolvedRefId = productRefId?.trim()?.takeIf { it.isNotEmpty() }
             ?: productService.extractProductRefId(canonicalUrl)
 
-        val existing = inventoryDao.findDuplicate(canonicalUrl, resolvedRefId)
+        val dupLookupRefId = if (isExternalHttpUrl) null else resolvedRefId
+        val existing = inventoryDao.findDuplicate(canonicalUrl, dupLookupRefId)
         if (existing != null) {
             return SaveInventoryResult.Duplicate(existing)
         }

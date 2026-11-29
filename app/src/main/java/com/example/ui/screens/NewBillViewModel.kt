@@ -83,6 +83,7 @@ data class NewBillUiState(
     val paymentNotes: String = "",
     val billNotes: String = "",
     val isFetchingProduct: Boolean = false,
+    val isSavingScannedItem: Boolean = false,
     val qrErrorBanner: String? = null,
     val manualEntryPrompt: ManualEntryPrompt? = null,
     val scannedVerifyPrompt: NewBillScannedPrompt? = null,
@@ -347,36 +348,21 @@ class NewBillViewModel(
                     }
                 }
                 is SawariyaFetchResult.PartialOrFailure -> {
-                    val isInvalidUrl = repository.normalizeQrUrl(trimmed) == null
-                    if (isInvalidUrl) {
-                        _uiState.update {
-                            it.copy(
-                                isFetchingProduct = false,
-                                qrErrorBanner = result.reason,
-                                manualEntryPrompt = ManualEntryPrompt(
-                                    prefilledUrl = result.normalizedUrl,
-                                    prefilledName = result.suggestedName,
-                                    infoMessage = result.reason
-                                )
+                    _uiState.update {
+                        it.copy(
+                            isFetchingProduct = false,
+                            scannedVerifyPrompt = NewBillScannedPrompt(
+                                productUrl = result.normalizedUrl.ifBlank { trimmed },
+                                productRefId = result.productRefId,
+                                itemName = result.suggestedName,
+                                category = result.category,
+                                weightText = "",
+                                otherDetails = result.otherDetails,
+                                imageUrl = result.imageUrl,
+                                notes = "",
+                                infoMessage = result.reason
                             )
-                        }
-                    } else {
-                        _uiState.update {
-                            it.copy(
-                                isFetchingProduct = false,
-                                scannedVerifyPrompt = NewBillScannedPrompt(
-                                    productUrl = result.normalizedUrl,
-                                    productRefId = result.productRefId,
-                                    itemName = result.suggestedName,
-                                    category = result.category,
-                                    weightText = "",
-                                    otherDetails = result.otherDetails,
-                                    imageUrl = result.imageUrl,
-                                    notes = "",
-                                    infoMessage = result.reason
-                                )
-                            )
-                        }
+                        )
                     }
                 }
             }
@@ -443,49 +429,61 @@ class NewBillViewModel(
         imageUrl: String?,
         notes: String
     ): Boolean {
+        if (_uiState.value.isSavingScannedItem) return true
         val weightUg = FinancialMath.parseGramsToUg(netWeightText)
         if (itemName.isBlank() || weightUg == null || weightUg <= 0L || productUrl.isBlank()) {
             return false
         }
 
+        _uiState.update { it.copy(isSavingScannedItem = true) }
         viewModelScope.launch {
-            when (
-                val result = repository.saveInventoryItem(
-                    productUrl = productUrl,
-                    productRefId = productRefId,
-                    itemName = itemName,
-                    category = category.trim().takeIf { it.isNotEmpty() },
-                    netWeightUg = weightUg,
-                    otherDetails = otherDetails,
-                    imageUrl = imageUrl,
-                    notes = notes
-                )
-            ) {
-                is SaveInventoryResult.Saved -> {
-                    repository.reserveInventoryForDraft(draftSessionId, result.itemId)
-                    val draftItem = DraftBillItem(
-                        inventoryItemId = result.itemId,
-                        productRefId = productRefId ?: repository.extractProductRefId(productUrl),
-                        itemName = itemName.trim(),
-                        productUrl = repository.normalizeQrUrl(productUrl) ?: productUrl.trim(),
+            try {
+                when (
+                    val result = repository.saveInventoryItem(
+                        productUrl = productUrl,
+                        productRefId = productRefId,
+                        itemName = itemName,
+                        category = category.trim().takeIf { it.isNotEmpty() },
                         netWeightUg = weightUg,
+                        otherDetails = otherDetails,
                         imageUrl = imageUrl,
-                        notes = notes.trim()
+                        notes = notes
                     )
-                    _uiState.update { state ->
-                        syncCalculatedAndFinal(
-                            state.copy(
-                                items = state.items + draftItem,
-                                scannedVerifyPrompt = null,
-                                qrErrorBanner = null,
-                                validationError = null
-                            )
+                ) {
+                    is SaveInventoryResult.Saved -> {
+                        repository.reserveInventoryForDraft(draftSessionId, result.itemId)
+                        val draftItem = DraftBillItem(
+                            inventoryItemId = result.itemId,
+                            productRefId = productRefId ?: repository.extractProductRefId(productUrl),
+                            itemName = itemName.trim(),
+                            productUrl = repository.normalizeQrUrl(productUrl) ?: productUrl.trim(),
+                            netWeightUg = weightUg,
+                            imageUrl = imageUrl,
+                            notes = notes.trim()
                         )
+                        _uiState.update { state ->
+                            syncCalculatedAndFinal(
+                                state.copy(
+                                    items = state.items + draftItem,
+                                    scannedVerifyPrompt = null,
+                                    isSavingScannedItem = false,
+                                    qrErrorBanner = null,
+                                    validationError = null
+                                )
+                            )
+                        }
+                    }
+                    is SaveInventoryResult.Duplicate -> {
+                        _uiState.update { it.copy(scannedVerifyPrompt = null, isSavingScannedItem = false) }
+                        handleExistingInventoryScan(result.existing)
                     }
                 }
-                is SaveInventoryResult.Duplicate -> {
-                    _uiState.update { it.copy(scannedVerifyPrompt = null) }
-                    handleExistingInventoryScan(result.existing)
+            } catch (e: Exception) {
+                _uiState.update {
+                    it.copy(
+                        isSavingScannedItem = false,
+                        qrErrorBanner = e.localizedMessage ?: "Failed to save item to inventory."
+                    )
                 }
             }
         }

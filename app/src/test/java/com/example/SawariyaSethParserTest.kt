@@ -69,4 +69,33 @@ class SawariyaSethParserTest {
         val failure = result as SawariyaFetchResult.PartialOrFailure
         assertEquals("MISSING_WT", failure.suggestedName)
     }
+
+    @Test
+    fun `extracts terminal or query refId and avoids colliding on generic path segments`() {
+        assertEquals("590268", service.extractProductRefId("https://sawariyaseth.cc/item/590268"))
+        assertEquals("777", service.extractProductRefId("https://sawariyaseth.cc/?id=777"))
+        assertEquals(
+            "101",
+            service.extractProductRefId("https://sawariyaseth.cc/item/view?id=101")
+        )
+        assertEquals(
+            "102",
+            service.extractProductRefId("https://sawariyaseth.cc/item/view?id=102")
+        )
+        assertNull(service.extractProductRefId("https://sawariyaseth.cc/item/view"))
+    }
+
+    @Test
+    fun `extractUrlFromRawQr isolates embedded URL and preserves non-Sawariya QR without reusing data`() =
+        kotlinx.coroutines.runBlocking {
+            assertEquals(
+                "https://sawariyaseth.cc/item/881122",
+                service.extractUrlFromRawQr("TAG: https://sawariyaseth.cc/item/881122.")
+            )
+            val external = service.fetchProduct("https://otherjeweller.in/tag/9901")
+            assertTrue(external is SawariyaFetchResult.PartialOrFailure)
+            val partial = external as SawariyaFetchResult.PartialOrFailure
+            assertEquals("https://otherjeweller.in/tag/9901", partial.normalizedUrl)
+            assertEquals("", partial.suggestedName)
+        }
 }
