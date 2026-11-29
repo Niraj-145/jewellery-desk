@@ -4,15 +4,6 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.animation.AnimatedContentTransitionScope
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -26,10 +17,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ReceiptLong
@@ -50,21 +39,17 @@ import androidx.compose.material.icons.outlined.Payments
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Storefront
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
-import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -74,8 +59,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavDestination.Companion.hasRoute
@@ -116,8 +99,6 @@ import com.example.ui.screens.ReportsViewModel
 import com.example.ui.screens.SettingsScreen
 import com.example.ui.screens.SettingsViewModel
 import com.example.ui.theme.JewelleryDeskTheme
-import com.example.ui.theme.MotionTokens
-import com.example.ui.theme.SpacingTokens
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -184,75 +165,49 @@ fun JewelleryDeskRoot(appContainer: AppContainer) {
         }
     }
 
-    // Refined "More" bottom sheet with elegant card-style items
     if (showMoreSheet) {
-        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-        ModalBottomSheet(
-            onDismissRequest = { showMoreSheet = false },
-            sheetState = sheetState,
-            containerColor = MaterialTheme.colorScheme.surface,
-            shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)
-        ) {
+        ModalBottomSheet(onDismissRequest = { showMoreSheet = false }) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .navigationBarsPadding()
-                    .padding(horizontal = SpacingTokens.md, vertical = SpacingTokens.xs)
+                    .padding(horizontal = 12.dp, vertical = 8.dp)
             ) {
                 Text(
                     text = "Business Modules",
                     style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.padding(horizontal = SpacingTokens.sm, vertical = SpacingTokens.xs)
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
                 )
-                Spacer(modifier = Modifier.height(SpacingTokens.xxs))
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                Spacer(modifier = Modifier.height(SpacingTokens.xs))
-
-                val secondarySections = listOf(allSections[4], allSections[5], allSections[6], allSections[7])
-                secondarySections.forEach { section ->
-                    val isSelected = currentDestination?.hasRoute(section.route::class) == true
-                    Surface(
+                listOf(allSections[4], allSections[5], allSections[6], allSections[7]).forEach { section ->
+                    androidx.compose.material3.Surface(
                         onClick = {
                             showMoreSheet = false
                             navigateTopLevel(section.route)
                         },
-                        shape = RoundedCornerShape(12.dp),
-                        color = if (isSelected) MaterialTheme.colorScheme.primaryContainer
-                               else MaterialTheme.colorScheme.surface,
+                        shape = MaterialTheme.shapes.medium,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(52.dp)
+                            .height(56.dp)
                             .testTag("sheet_${section.testTag}")
                     ) {
                         Row(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .padding(horizontal = SpacingTokens.md),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(SpacingTokens.sm)
+                                .padding(horizontal = 16.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
                             Icon(
-                                imageVector = if (isSelected) section.selectedIcon else section.unselectedIcon,
+                                imageVector = section.unselectedIcon,
                                 contentDescription = section.label,
-                                tint = if (isSelected) MaterialTheme.colorScheme.primary
-                                       else MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(22.dp)
+                                tint = MaterialTheme.colorScheme.primary
                             )
-                            Text(
-                                text = section.label,
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
-                                color = if (isSelected) MaterialTheme.colorScheme.primary
-                                        else MaterialTheme.colorScheme.onSurface,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
+                            Spacer(modifier = Modifier.padding(horizontal = 10.dp))
+                            Text(section.label, style = MaterialTheme.typography.titleSmall)
                         }
                     }
                 }
-                Spacer(modifier = Modifier.height(SpacingTokens.md))
+                Spacer(modifier = Modifier.height(12.dp))
             }
         }
     }
@@ -271,8 +226,7 @@ fun JewelleryDeskRoot(appContainer: AppContainer) {
                         currentDestination?.hasRoute<SettingsRoute>() == true
 
                     NavigationBar(
-                        containerColor = MaterialTheme.colorScheme.surface,
-                        tonalElevation = 0.dp
+                        containerColor = MaterialTheme.colorScheme.surface
                     ) {
                         primaryTabs.forEach { item ->
                             val selected = currentDestination?.hasRoute(item.route::class) == true
@@ -282,24 +236,10 @@ fun JewelleryDeskRoot(appContainer: AppContainer) {
                                 icon = {
                                     Icon(
                                         imageVector = if (selected) item.selectedIcon else item.unselectedIcon,
-                                        contentDescription = item.label,
-                                        modifier = Modifier.size(22.dp)
+                                        contentDescription = item.label
                                     )
                                 },
-                                label = {
-                                    Text(
-                                        text = item.label,
-                                        maxLines = 1,
-                                        style = MaterialTheme.typography.labelSmall
-                                    )
-                                },
-                                colors = NavigationBarItemDefaults.colors(
-                                    selectedIconColor = MaterialTheme.colorScheme.primary,
-                                    selectedTextColor = MaterialTheme.colorScheme.primary,
-                                    indicatorColor = MaterialTheme.colorScheme.primaryContainer,
-                                    unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
-                                ),
+                                label = { Text(item.label, maxLines = 1) },
                                 modifier = Modifier.testTag(item.testTag)
                             )
                         }
@@ -307,25 +247,9 @@ fun JewelleryDeskRoot(appContainer: AppContainer) {
                             selected = moreSelected,
                             onClick = { showMoreSheet = true },
                             icon = {
-                                Icon(
-                                    Icons.Filled.MoreHoriz,
-                                    contentDescription = "More",
-                                    modifier = Modifier.size(22.dp)
-                                )
+                                Icon(Icons.Filled.MoreHoriz, contentDescription = "More")
                             },
-                            label = {
-                                Text(
-                                    text = "More",
-                                    style = MaterialTheme.typography.labelSmall
-                                )
-                            },
-                            colors = NavigationBarItemDefaults.colors(
-                                selectedIconColor = MaterialTheme.colorScheme.primary,
-                                selectedTextColor = MaterialTheme.colorScheme.primary,
-                                indicatorColor = MaterialTheme.colorScheme.primaryContainer,
-                                unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
-                            ),
+                            label = { Text("More") },
                             modifier = Modifier.testTag("nav_more")
                         )
                     }
@@ -344,7 +268,7 @@ fun JewelleryDeskRoot(appContainer: AppContainer) {
                             .fillMaxHeight()
                             .verticalScroll(rememberScrollState())
                     ) {
-                        Spacer(modifier = Modifier.height(SpacingTokens.sm))
+                        Spacer(modifier = Modifier.height(12.dp))
                         allSections.forEach { item ->
                             val selected = currentDestination?.hasRoute(item.route::class) == true
                             NavigationRailItem(
@@ -353,28 +277,15 @@ fun JewelleryDeskRoot(appContainer: AppContainer) {
                                 icon = {
                                     Icon(
                                         imageVector = if (selected) item.selectedIcon else item.unselectedIcon,
-                                        contentDescription = item.label,
-                                        modifier = Modifier.size(22.dp)
+                                        contentDescription = item.label
                                     )
                                 },
-                                label = {
-                                    Text(
-                                        text = item.label,
-                                        style = MaterialTheme.typography.labelSmall
-                                    )
-                                },
-                                colors = NavigationRailItemDefaults.colors(
-                                    selectedIconColor = MaterialTheme.colorScheme.primary,
-                                    selectedTextColor = MaterialTheme.colorScheme.primary,
-                                    indicatorColor = MaterialTheme.colorScheme.primaryContainer,
-                                    unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
-                                ),
+                                label = { Text(item.label) },
                                 modifier = Modifier.testTag(item.testTag)
                             )
                         }
                     }
-                    VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    VerticalDivider(color = MaterialTheme.colorScheme.outline)
                 }
 
                 Box(
@@ -388,21 +299,7 @@ fun JewelleryDeskRoot(appContainer: AppContainer) {
                         startDestination = DashboardRoute,
                         modifier = Modifier
                             .fillMaxSize()
-                            .widthIn(max = 840.dp),
-                        // Smooth fade transitions for top-level navigation
-                        enterTransition = {
-                            fadeIn(tween(MotionTokens.StandardDuration))
-                        },
-                        exitTransition = {
-                            fadeOut(tween(MotionTokens.FastDuration))
-                        },
-                        // Slide-up for detail screens pushed onto the stack
-                        popEnterTransition = {
-                            fadeIn(tween(MotionTokens.StandardDuration))
-                        },
-                        popExitTransition = {
-                            fadeOut(tween(MotionTokens.FastDuration))
-                        }
+                            .widthIn(max = 840.dp)
                     ) {
                         composable<DashboardRoute> {
                             DashboardScreen(
@@ -444,18 +341,7 @@ fun JewelleryDeskRoot(appContainer: AppContainer) {
                             )
                         }
 
-                        composable<InventoryDetailRoute>(
-                            enterTransition = {
-                                slideInVertically(
-                                    tween(MotionTokens.MediumDuration, easing = MotionTokens.DecelerateEasing)
-                                ) { it / 6 } + fadeIn(tween(MotionTokens.StandardDuration))
-                            },
-                            popExitTransition = {
-                                slideOutVertically(
-                                    tween(MotionTokens.StandardDuration, easing = MotionTokens.StandardEasing)
-                                ) { it / 6 } + fadeOut(tween(MotionTokens.FastDuration))
-                            }
-                        ) { entry ->
+                        composable<InventoryDetailRoute> { entry ->
                             val args = entry.toRoute<InventoryDetailRoute>()
                             InventoryDetailScreen(
                                 itemId = args.itemId,
@@ -476,18 +362,7 @@ fun JewelleryDeskRoot(appContainer: AppContainer) {
                             )
                         }
 
-                        composable<CustomerDetailRoute>(
-                            enterTransition = {
-                                slideInVertically(
-                                    tween(MotionTokens.MediumDuration, easing = MotionTokens.DecelerateEasing)
-                                ) { it / 6 } + fadeIn(tween(MotionTokens.StandardDuration))
-                            },
-                            popExitTransition = {
-                                slideOutVertically(
-                                    tween(MotionTokens.StandardDuration, easing = MotionTokens.StandardEasing)
-                                ) { it / 6 } + fadeOut(tween(MotionTokens.FastDuration))
-                            }
-                        ) { entry ->
+                        composable<CustomerDetailRoute> { entry ->
                             val args = entry.toRoute<CustomerDetailRoute>()
                             CustomerDetailScreen(
                                 customerId = args.customerId,
@@ -512,18 +387,7 @@ fun JewelleryDeskRoot(appContainer: AppContainer) {
                             )
                         }
 
-                        composable<BillDetailRoute>(
-                            enterTransition = {
-                                slideInVertically(
-                                    tween(MotionTokens.MediumDuration, easing = MotionTokens.DecelerateEasing)
-                                ) { it / 6 } + fadeIn(tween(MotionTokens.StandardDuration))
-                            },
-                            popExitTransition = {
-                                slideOutVertically(
-                                    tween(MotionTokens.StandardDuration, easing = MotionTokens.StandardEasing)
-                                ) { it / 6 } + fadeOut(tween(MotionTokens.FastDuration))
-                            }
-                        ) { entry ->
+                        composable<BillDetailRoute> { entry ->
                             val args = entry.toRoute<BillDetailRoute>()
                             BillDetailScreen(
                                 billId = args.billId,

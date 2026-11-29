@@ -71,13 +71,10 @@ import com.example.domain.FinancialMath
 import com.example.ui.components.EmptyStateCard
 import com.example.ui.components.KpiMetricCard
 import com.example.ui.components.LuxuryCard
-import com.example.ui.components.MonogramAvatar
 import com.example.ui.components.SectionHeader
 import com.example.ui.components.StatusPill
-import com.example.ui.theme.BrandDisplayStyle
 import com.example.ui.theme.MutedGreen
 import com.example.ui.theme.MutedRed
-import com.example.ui.theme.SpacingTokens
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -165,7 +162,7 @@ fun DashboardScreen(
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = state.settings.businessName.ifBlank { "Jewellery Desk" },
-                                    style = BrandDisplayStyle,
+                                    style = MaterialTheme.typography.headlineMedium,
                                     color = Color.White,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
@@ -407,11 +404,10 @@ fun DashboardScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(SpacingTokens.sm),
-                        horizontalArrangement = Arrangement.spacedBy(SpacingTokens.sm),
+                            .padding(14.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        MonogramAvatar(name = billItem.customerShopName)
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = billItem.customerShopName,
@@ -464,11 +460,10 @@ fun DashboardScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(SpacingTokens.sm),
-                        horizontalArrangement = Arrangement.spacedBy(SpacingTokens.sm),
+                            .padding(14.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        MonogramAvatar(name = pay.customerShopName)
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = pay.customerShopName,

@@ -1,9 +1,5 @@
 package com.example.ui.screens
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.scaleIn
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -22,7 +18,6 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.outlined.AccountBalanceWallet
 import androidx.compose.material.icons.outlined.Payments
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -46,13 +41,9 @@ import com.example.domain.FinancialMath
 import com.example.ui.components.EmptyStateCard
 import com.example.ui.components.KpiMetricCard
 import com.example.ui.components.LuxuryCard
-import com.example.ui.components.MonogramAvatar
-import com.example.ui.components.PageHeader
 import com.example.ui.components.RecordPaymentDialog
 import com.example.ui.theme.MutedGreen
 import com.example.ui.theme.MutedRed
-import com.example.ui.theme.MotionTokens
-import com.example.ui.theme.SpacingTokens
 
 @Composable
 fun PaymentsScreen(
@@ -81,18 +72,13 @@ fun PaymentsScreen(
         containerColor = MaterialTheme.colorScheme.background,
         floatingActionButton = {
             if (state.customers.isNotEmpty()) {
-                AnimatedVisibility(
-                    visible = true,
-                    enter = scaleIn(tween(MotionTokens.StandardDuration)) + fadeIn(tween(MotionTokens.StandardDuration))
+                FloatingActionButton(
+                    onClick = { showRecordDialog = true },
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                    modifier = Modifier.testTag("record_payment_fab")
                 ) {
-                    FloatingActionButton(
-                        onClick = { showRecordDialog = true },
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary,
-                        modifier = Modifier.testTag("record_payment_fab")
-                    ) {
-                        Icon(Icons.Default.Add, contentDescription = "Record Payment")
-                    }
+                    Icon(Icons.Default.Add, contentDescription = "Record Payment")
                 }
             }
         }
@@ -101,13 +87,14 @@ fun PaymentsScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding),
-            contentPadding = PaddingValues(SpacingTokens.md),
-            verticalArrangement = Arrangement.spacedBy(SpacingTokens.sm)
+            contentPadding = PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             item {
-                PageHeader(
-                    title = "Payments & Collections",
-                    subtitle = "Track all received payments from retailers"
+                Text(
+                    text = "Payments & Collections",
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = MaterialTheme.colorScheme.primary
                 )
             }
 
@@ -144,10 +131,6 @@ fun PaymentsScreen(
                         selected = state.selectedMethodFilter == null,
                         onClick = { viewModel.setMethodFilter(null) },
                         label = { Text("All Methods") },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                            selectedLabelColor = MaterialTheme.colorScheme.primary
-                        ),
                         modifier = Modifier.height(40.dp)
                     )
                     PaymentMethod.entries.forEach { method ->
@@ -155,10 +138,6 @@ fun PaymentsScreen(
                             selected = state.selectedMethodFilter == method,
                             onClick = { viewModel.setMethodFilter(method) },
                             label = { Text(method.label) },
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                                selectedLabelColor = MaterialTheme.colorScheme.primary
-                            ),
                             modifier = Modifier.height(40.dp)
                         )
                     }
@@ -193,11 +172,10 @@ fun PaymentsScreen(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(SpacingTokens.sm),
-                            horizontalArrangement = Arrangement.spacedBy(SpacingTokens.sm),
+                                .padding(14.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            MonogramAvatar(name = p.customerShopName)
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = p.customerShopName,

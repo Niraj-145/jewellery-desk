@@ -1,11 +1,5 @@
 package com.example.ui.screens
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -17,8 +11,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -48,7 +40,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -70,6 +61,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -81,24 +73,16 @@ import com.example.data.local.InventoryStatus
 import com.example.data.local.PaymentMethod
 import com.example.domain.DateUtils
 import com.example.domain.FinancialMath
-import com.example.ui.components.AdaptiveModalContainer
 import com.example.ui.components.CustomerFormDialog
-import com.example.ui.components.FeedbackBanner
+import com.example.ui.components.FullScreenPhotoDialog
+import com.example.ui.components.JewelleryProductPhoto
 import com.example.ui.components.LuxuryCard
-import com.example.ui.components.MonogramAvatar
-import com.example.ui.components.PageHeader
 import com.example.ui.components.QrScannerModal
-import com.example.ui.components.SearchInputField
-import com.example.ui.components.SemanticBadge
 import com.example.ui.theme.AmberContainer
 import com.example.ui.theme.GreenContainer
-import com.example.ui.theme.MotionTokens
 import com.example.ui.theme.MutedGreen
 import com.example.ui.theme.MutedRed
-import com.example.ui.theme.RadiusTokens
-import com.example.ui.theme.SpacingTokens
 import com.example.ui.theme.WarmAmber
-import com.example.ui.theme.tabular
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -116,6 +100,15 @@ fun NewBillScreen(
     var showInventoryPicker by remember { mutableStateOf(false) }
     var showQrScanner by remember { mutableStateOf(false) }
     var showMethodMenu by remember { mutableStateOf(false) }
+    var zoomPhotoPair by remember { mutableStateOf<Pair<String, String>?>(null) }
+
+    zoomPhotoPair?.let { (url, title) ->
+        FullScreenPhotoDialog(
+            imageUrl = url,
+            title = title,
+            onDismiss = { zoomPhotoPair = null }
+        )
+    }
 
     LaunchedEffect(preselectedCustomerId) {
         if (preselectedCustomerId != null) {
@@ -183,20 +176,34 @@ fun NewBillScreen(
                         shape = RoundedCornerShape(10.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Column(
+                        Row(
                             modifier = Modifier.padding(12.dp),
-                            verticalArrangement = Arrangement.spacedBy(3.dp)
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Text(
-                                text = dup.existingItem.itemName,
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                            Text(
-                                text = "${dup.existingItem.displayInventoryId} • ${FinancialMath.formatWeightGrams(dup.existingItem.netWeightUg)}",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                            if (!dup.existingItem.imageUrl.isNullOrBlank()) {
+                                JewelleryProductPhoto(
+                                    imageUrl = dup.existingItem.imageUrl,
+                                    contentDescription = dup.existingItem.itemName,
+                                    modifier = Modifier.size(52.dp),
+                                    cornerRadius = 8.dp
+                                )
+                            }
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(3.dp)
+                            ) {
+                                Text(
+                                    text = dup.existingItem.itemName,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                                Text(
+                                    text = "${dup.existingItem.displayInventoryId} • ${FinancialMath.formatWeightGrams(dup.existingItem.netWeightUg)}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
                         }
                     }
                     OutlinedButton(
@@ -298,29 +305,40 @@ fun NewBillScreen(
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-            .imePadding(),
-        contentPadding = PaddingValues(SpacingTokens.md),
+            .background(MaterialTheme.colorScheme.background),
+        contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         // Header
         item {
-            PageHeader(
-                title = "New Wholesale Bill",
-                subtitle = "Pick from inventory or scan QR codes, apply rate & %, and finalize.",
-                trailingContent = if (state.items.isNotEmpty() || state.selectedCustomer != null || state.billNotes.isNotBlank()) {
-                    {
-                        TextButton(
-                            onClick = viewModel::cancelDraft,
-                            modifier = Modifier
-                                .height(44.dp)
-                                .testTag("cancel_draft_button")
-                        ) {
-                            Text("Cancel Draft", color = MaterialTheme.colorScheme.error)
-                        }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "New Wholesale Bill",
+                        style = MaterialTheme.typography.headlineMedium,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Text(
+                        text = "Pick from inventory or scan QR codes, apply rate & %, and finalize.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                if (state.items.isNotEmpty() || state.selectedCustomer != null || state.billNotes.isNotBlank()) {
+                    TextButton(
+                        onClick = viewModel::cancelDraft,
+                        modifier = Modifier
+                            .height(48.dp)
+                            .testTag("cancel_draft_button")
+                    ) {
+                        Text("Cancel Draft", color = MaterialTheme.colorScheme.error)
                     }
-                } else null
-            )
+                }
+            }
         }
 
         // STEP 1: SELECT CUSTOMER
@@ -483,16 +501,37 @@ fun NewBillScreen(
                         ) {
                             CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.5.dp)
                             Text(
-                                text = "Retrieving product weight from sawariyaseth.cc...",
+                                text = "Fetching item details & photo from website...",
                                 style = MaterialTheme.typography.bodyMedium
                             )
                         }
                     }
 
-                    FeedbackBanner(
-                        message = state.qrErrorBanner,
-                        isError = true
-                    )
+                    state.qrErrorBanner?.let { banner ->
+                        Surface(
+                            color = MaterialTheme.colorScheme.errorContainer,
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Icon(
+                                    Icons.Outlined.WarningAmber,
+                                    contentDescription = "Notice",
+                                    tint = MaterialTheme.colorScheme.error
+                                )
+                                Text(
+                                    text = banner,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onErrorContainer,
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                        }
+                    }
 
                     if (state.items.isNotEmpty()) {
                         Surface(
@@ -537,8 +576,17 @@ fun NewBillScreen(
                         .fillMaxWidth()
                         .padding(14.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
+                    if (!item.imageUrl.isNullOrBlank()) {
+                        JewelleryProductPhoto(
+                            imageUrl = item.imageUrl,
+                            contentDescription = item.itemName,
+                            modifier = Modifier.size(52.dp),
+                            cornerRadius = 10.dp,
+                            onClick = { zoomPhotoPair = item.imageUrl to item.itemName }
+                        )
+                    }
                     Column(modifier = Modifier.weight(1f)) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
@@ -552,12 +600,17 @@ fun NewBillScreen(
                                 modifier = Modifier.weight(1f, fill = false)
                             )
                             if (item.inventoryItemId != null) {
-                                SemanticBadge(
-                                    label = "In Inventory",
-                                    backgroundColor = GreenContainer,
-                                    contentColor = MutedGreen,
-                                    showDot = false
-                                )
+                                Surface(
+                                    color = GreenContainer,
+                                    shape = RoundedCornerShape(50)
+                                ) {
+                                    Text(
+                                        text = "In Inventory",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MutedGreen,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                    )
+                                }
                             }
                         }
                         Text(
@@ -732,10 +785,6 @@ fun NewBillScreen(
                                 selected = state.paymentOption == option,
                                 onClick = { viewModel.updatePaymentOption(option) },
                                 label = { Text(option.label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                                colors = FilterChipDefaults.filterChipColors(
-                                    selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                                    selectedLabelColor = MaterialTheme.colorScheme.primary
-                                ),
                                 modifier = Modifier
                                     .weight(1f)
                                     .height(42.dp)
@@ -743,17 +792,12 @@ fun NewBillScreen(
                         }
                     }
 
-                    AnimatedVisibility(
-                        visible = state.paymentOption == PaymentOption.PARTIALLY_PAID,
-                        enter = fadeIn(tween(MotionTokens.FastDuration)) + expandVertically(tween(MotionTokens.StandardDuration)),
-                        exit = fadeOut(tween(MotionTokens.FastDuration)) + shrinkVertically(tween(MotionTokens.FastDuration))
-                    ) {
+                    if (state.paymentOption == PaymentOption.PARTIALLY_PAID) {
                         OutlinedTextField(
                             value = state.amountReceivedInput,
                             onValueChange = viewModel::updateAmountReceived,
                             label = { Text("Amount Received ($symbol)") },
                             singleLine = true,
-                            shape = RoundedCornerShape(RadiusTokens.sm),
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -835,10 +879,13 @@ fun NewBillScreen(
                         )
                     }
 
-                    FeedbackBanner(
-                        message = state.validationError,
-                        isError = true
-                    )
+                    state.validationError?.let { err ->
+                        Text(
+                            text = err,
+                            color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
 
                     Button(
                         onClick = viewModel::saveBill,
@@ -916,103 +963,83 @@ private fun CustomerSelectorDialog(
         }
     }
 
-    AdaptiveModalContainer(
-        title = "Select Retailer",
-        subtitle = "${filtered.size} wholesale account(s)",
-        onDismiss = onDismiss,
-        footer = {
-            Row(
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Select Retailer") },
+        text = {
+            Column(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                OutlinedButton(
-                    onClick = onDismiss,
-                    shape = RoundedCornerShape(RadiusTokens.sm),
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(48.dp)
-                ) {
-                    Text("Close")
-                }
-                Button(
-                    onClick = onAddNew,
-                    shape = RoundedCornerShape(RadiusTokens.sm),
-                    modifier = Modifier
-                        .weight(1.4f)
-                        .height(48.dp)
-                ) {
-                    Icon(Icons.Outlined.PersonAdd, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text("Add Customer")
-                }
-            }
-        }
-    ) {
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            SearchInputField(
-                query = query,
-                onQueryChange = onQueryChange,
-                placeholder = "Search shop, owner, mobile..."
-            )
-            if (filtered.isEmpty()) {
-                Text(
-                    text = "No matching retailer found. Add a new customer below.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(vertical = 12.dp)
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = onQueryChange,
+                    placeholder = { Text("Search shop, owner, mobile...") },
+                    leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
                 )
-            } else {
-                LazyColumn(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(max = 320.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    itemsIndexed(filtered, key = { _, c -> c.customer.id }) { _, c ->
-                        LuxuryCard(
-                            onClick = { onSelect(c) },
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Row(
+                if (filtered.isEmpty()) {
+                    Text(
+                        text = "No matching retailer found. Add a new customer below.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(vertical = 12.dp)
+                    )
+                } else {
+                    LazyColumn(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(260.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        itemsIndexed(filtered, key = { _, c -> c.customer.id }) { _, c ->
+                            LuxuryCard(
+                                onClick = { onSelect(c) },
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(12.dp),
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                verticalAlignment = Alignment.CenterVertically
+                                    .clickable { onSelect(c) }
                             ) {
-                                MonogramAvatar(name = c.customer.shopName)
-                                Column(modifier = Modifier.weight(1f)) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(12.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(c.customer.shopName, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                                        Text(
+                                            "${c.customer.ownerName} • ${c.customer.phone}",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
                                     Text(
-                                        c.customer.shopName,
-                                        style = MaterialTheme.typography.titleSmall,
-                                        fontWeight = FontWeight.SemiBold,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                    Text(
-                                        "${c.customer.ownerName} • ${c.customer.phone}",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
+                                        text = FinancialMath.formatInr(c.outstandingPaise, currencySymbol),
+                                        style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                                        color = if (c.outstandingPaise > 0) MutedRed else MutedGreen
                                     )
                                 }
-                                Text(
-                                    text = FinancialMath.formatInr(c.outstandingPaise, currencySymbol),
-                                    style = MaterialTheme.typography.labelMedium.tabular(),
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = if (c.outstandingPaise > 0) MutedRed else MutedGreen
-                                )
                             }
                         }
                     }
                 }
             }
+        },
+        confirmButton = {
+            Button(onClick = onAddNew, modifier = Modifier.height(48.dp)) {
+                Icon(Icons.Outlined.PersonAdd, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(modifier = Modifier.width(6.dp))
+                Text("Add Customer")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss, modifier = Modifier.height(48.dp)) {
+                Text("Close")
+            }
         }
-    }
+    )
 }
 
 @Composable
@@ -1027,92 +1054,88 @@ private fun ManualItemEntryDialog(
     var notes by remember(prompt) { mutableStateOf(prompt.prefilledNotes) }
     var errorMsg by remember { mutableStateOf<String?>(null) }
 
-    AdaptiveModalContainer(
-        title = if (prompt.editingLocalId != null) "Edit Jewellery Item" else "Manual Item Entry",
-        subtitle = "Enter item description and net weight in grams",
-        onDismiss = onDismiss,
-        footer = {
-            Row(
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(if (prompt.editingLocalId != null) "Edit Jewellery Item" else "Manual Item Entry")
+        },
+        text = {
+            Column(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                OutlinedButton(
-                    onClick = onDismiss,
-                    shape = RoundedCornerShape(RadiusTokens.sm),
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(48.dp)
-                ) {
-                    Text("Cancel")
+                if (!prompt.infoMessage.isNullOrBlank()) {
+                    Text(
+                        text = prompt.infoMessage,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error
+                    )
                 }
-                Button(
-                    onClick = {
-                        val ok = onSave(name, url, weight, notes)
-                        if (!ok) {
-                            errorMsg = "Enter both a valid item name and net weight (> 0 g)."
-                        }
-                    },
-                    shape = RoundedCornerShape(RadiusTokens.sm),
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it; errorMsg = null },
+                    label = { Text("Item Name / Description *") },
+                    placeholder = { Text("e.g., Gold Ring / Item SKU") },
+                    singleLine = true,
                     modifier = Modifier
-                        .weight(1.4f)
-                        .height(48.dp)
-                        .testTag("save_manual_item_button")
-                ) {
-                    Text(if (prompt.editingLocalId != null) "Update Item" else "Add to Bill")
+                        .fillMaxWidth()
+                        .testTag("manual_item_name_input")
+                )
+                OutlinedTextField(
+                    value = weight,
+                    onValueChange = { weight = it; errorMsg = null },
+                    label = { Text("Net Weight (grams) *") },
+                    placeholder = { Text("e.g., 2.450") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("manual_item_weight_input")
+                )
+                OutlinedTextField(
+                    value = url,
+                    onValueChange = { url = it },
+                    label = { Text("Product URL (Optional)") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = notes,
+                    onValueChange = { notes = it },
+                    label = { Text("Notes (Optional)") },
+                    maxLines = 2,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                if (errorMsg != null) {
+                    Text(
+                        text = errorMsg!!,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error
+                    )
                 }
             }
-        }
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            FeedbackBanner(message = prompt.infoMessage, isError = true)
-            FeedbackBanner(message = errorMsg, isError = true)
-
-            OutlinedTextField(
-                value = name,
-                onValueChange = { name = it; errorMsg = null },
-                label = { Text("Item Name / Description *") },
-                placeholder = { Text("e.g., Gold Ring / Item SKU") },
-                singleLine = true,
-                shape = RoundedCornerShape(RadiusTokens.sm),
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    val ok = onSave(name, url, weight, notes)
+                    if (!ok) {
+                        errorMsg = "Enter both a valid item name and net weight (> 0 g)."
+                    }
+                },
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("manual_item_name_input")
-            )
-            OutlinedTextField(
-                value = weight,
-                onValueChange = { weight = it; errorMsg = null },
-                label = { Text("Net Weight (grams) *") },
-                placeholder = { Text("e.g., 2.450") },
-                singleLine = true,
-                shape = RoundedCornerShape(RadiusTokens.sm),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("manual_item_weight_input")
-            )
-            OutlinedTextField(
-                value = url,
-                onValueChange = { url = it },
-                label = { Text("Product URL (Optional)") },
-                singleLine = true,
-                shape = RoundedCornerShape(RadiusTokens.sm),
-                modifier = Modifier.fillMaxWidth()
-            )
-            OutlinedTextField(
-                value = notes,
-                onValueChange = { notes = it },
-                label = { Text("Notes (Optional)") },
-                maxLines = 2,
-                shape = RoundedCornerShape(RadiusTokens.sm),
-                modifier = Modifier.fillMaxWidth()
-            )
+                    .height(48.dp)
+                    .testTag("save_manual_item_button")
+            ) {
+                Text(if (prompt.editingLocalId != null) "Update Item" else "Add to Bill")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss, modifier = Modifier.height(48.dp)) {
+                Text("Cancel")
+            }
         }
-    }
+    )
 }
 
 @Composable
@@ -1137,127 +1160,129 @@ private fun InventoryPickerDialog(
         }
     }
 
-    AdaptiveModalContainer(
-        title = "Select from Available Inventory",
-        subtitle = "${availableItems.size} item(s) available in stock",
-        onDismiss = onDismiss,
-        footer = {
-            Row(
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Select from Available Inventory") },
+        text = {
+            Column(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                OutlinedButton(
-                    onClick = onDismiss,
-                    shape = RoundedCornerShape(RadiusTokens.sm),
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(48.dp)
-                ) {
-                    Text("Cancel")
-                }
-                Button(
-                    onClick = {
-                        val chosen = availableItems.filter { selectedIds.contains(it.id) }
-                        onAddSelected(chosen)
-                    },
-                    enabled = selectedIds.isNotEmpty(),
-                    shape = RoundedCornerShape(RadiusTokens.sm),
-                    modifier = Modifier
-                        .weight(1.4f)
-                        .height(48.dp)
-                        .testTag("confirm_add_inventory_to_bill_button")
-                ) {
-                    Text("Add Selected (${selectedIds.size})")
-                }
-            }
-        }
-    ) {
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            SearchInputField(
-                query = search,
-                onQueryChange = { search = it },
-                placeholder = "Search name, ref ID, INV-...",
-                modifier = Modifier.testTag("inventory_picker_search_input")
-            )
-
-            if (filtered.isEmpty()) {
-                Text(
-                    text = if (availableItems.isEmpty()) {
-                        "No available inventory items found. Scan new items in Inventory or use Scan QR Item."
-                    } else {
-                        "No matching available items found."
-                    },
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(vertical = 12.dp)
-                )
-            } else {
-                LazyColumn(
+                OutlinedTextField(
+                    value = search,
+                    onValueChange = { search = it },
+                    placeholder = { Text("Search name, ref ID, INV-...") },
+                    leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
+                    singleLine = true,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(max = 320.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    itemsIndexed(filtered, key = { _, it -> it.id }) { _, inv ->
-                        val isChecked = selectedIds.contains(inv.id)
-                        LuxuryCard(
-                            onClick = {
-                                if (isChecked) selectedIds.remove(inv.id) else selectedIds.add(inv.id)
-                            },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .testTag("picker_inventory_item_${inv.id}")
-                        ) {
-                            Row(
+                        .testTag("inventory_picker_search_input")
+                )
+
+                if (filtered.isEmpty()) {
+                    Text(
+                        text = if (availableItems.isEmpty()) {
+                            "No available inventory items found. Scan new items in Inventory or use Scan QR Item."
+                        } else {
+                            "No matching available items found."
+                        },
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(vertical = 12.dp)
+                    )
+                } else {
+                    LazyColumn(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(280.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        itemsIndexed(filtered, key = { _, it -> it.id }) { _, inv ->
+                            val isChecked = selectedIds.contains(inv.id)
+                            LuxuryCard(
+                                onClick = {
+                                    if (isChecked) selectedIds.remove(inv.id) else selectedIds.add(inv.id)
+                                },
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 10.dp, vertical = 10.dp),
-                                verticalAlignment = Alignment.CenterVertically
+                                    .testTag("picker_inventory_item_${inv.id}")
                             ) {
-                                Checkbox(
-                                    checked = isChecked,
-                                    onCheckedChange = { checked ->
-                                        if (checked) {
-                                            if (!selectedIds.contains(inv.id)) selectedIds.add(inv.id)
-                                        } else {
-                                            selectedIds.remove(inv.id)
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 10.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Checkbox(
+                                        checked = isChecked,
+                                        onCheckedChange = { checked ->
+                                            if (checked) {
+                                                if (!selectedIds.contains(inv.id)) selectedIds.add(inv.id)
+                                            } else {
+                                                selectedIds.remove(inv.id)
+                                            }
                                         }
-                                    }
-                                )
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = inv.itemName,
-                                        style = MaterialTheme.typography.titleSmall,
-                                        fontWeight = FontWeight.SemiBold,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
                                     )
+                                    if (!inv.imageUrl.isNullOrBlank()) {
+                                        JewelleryProductPhoto(
+                                            imageUrl = inv.imageUrl,
+                                            contentDescription = inv.itemName,
+                                            modifier = Modifier.size(44.dp),
+                                            cornerRadius = 8.dp
+                                        )
+                                    }
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = inv.itemName,
+                                            style = MaterialTheme.typography.titleSmall,
+                                            fontWeight = FontWeight.SemiBold,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        Text(
+                                            text = buildString {
+                                                inv.productRefId?.let { append("Ref #$it • ") }
+                                                append(inv.displayInventoryId)
+                                                append(" • ${DateUtils.formatShortDate(inv.dateAdded)}")
+                                            },
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
                                     Text(
-                                        text = buildString {
-                                            inv.productRefId?.let { append("Ref #$it • ") }
-                                            append(inv.displayInventoryId)
-                                            append(" • ${DateUtils.formatShortDate(inv.dateAdded)}")
-                                        },
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        text = FinancialMath.formatWeightGrams(inv.netWeightUg),
+                                        style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"),
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.primary
                                     )
                                 }
-                                Text(
-                                    text = FinancialMath.formatWeightGrams(inv.netWeightUg),
-                                    style = MaterialTheme.typography.titleSmall.tabular(),
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.primary
-                                )
                             }
                         }
                     }
                 }
             }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    val chosen = availableItems.filter { selectedIds.contains(it.id) }
+                    onAddSelected(chosen)
+                },
+                enabled = selectedIds.isNotEmpty(),
+                modifier = Modifier
+                    .height(48.dp)
+                    .testTag("confirm_add_inventory_to_bill_button")
+            ) {
+                Text("Add Selected (${selectedIds.size})")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss, modifier = Modifier.height(48.dp)) {
+                Text("Cancel")
+            }
         }
-    }
+    )
 }
 
 @Composable
@@ -1284,20 +1309,126 @@ private fun NewBillScannedVerifyDialog(
     var otherDetails by remember(prompt) { mutableStateOf(prompt.otherDetails) }
     var notes by remember(prompt) { mutableStateOf(prompt.notes) }
     var errorMsg by remember { mutableStateOf<String?>(null) }
+    var showZoomPhoto by remember { mutableStateOf(false) }
 
-    AdaptiveModalContainer(
-        title = "Verify Scanned QR Item",
-        subtitle = prompt.productRefId?.let { "Product Reference #$it" } ?: "Review fetched details before adding",
-        onDismiss = onDismiss,
-        footer = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    if (showZoomPhoto && !prompt.imageUrl.isNullOrBlank()) {
+        FullScreenPhotoDialog(
+            imageUrl = prompt.imageUrl,
+            title = name.ifBlank { "Product Photo" },
+            onDismiss = { showZoomPhoto = false }
+        )
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Verify Scanned QR Item") },
+        text = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                if (!prompt.imageUrl.isNullOrBlank()) {
+                    JewelleryProductPhoto(
+                        imageUrl = prompt.imageUrl,
+                        contentDescription = name.ifBlank { "Fetched jewellery photo" },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(160.dp)
+                            .testTag("new_bill_scanned_photo_preview"),
+                        cornerRadius = 12.dp,
+                        contentScale = ContentScale.Fit,
+                        onClick = { showZoomPhoto = true }
+                    )
+                }
+                if (!prompt.infoMessage.isNullOrBlank()) {
+                    Surface(
+                        color = AmberContainer,
+                        shape = RoundedCornerShape(8.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = prompt.infoMessage,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Color(0xFF5D3E0A),
+                            modifier = Modifier.padding(10.dp)
+                        )
+                    }
+                }
+                Surface(
+                    color = MaterialTheme.colorScheme.surfaceVariant,
+                    shape = RoundedCornerShape(8.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.padding(10.dp)) {
+                        Text(
+                            text = prompt.productUrl,
+                            style = MaterialTheme.typography.bodySmall,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        if (!prompt.productRefId.isNullOrBlank()) {
+                            Text(
+                                text = "Product Reference ID: #${prompt.productRefId}",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                    }
+                }
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it; errorMsg = null },
+                    label = { Text("Item Name *") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = weight,
+                    onValueChange = { weight = it; errorMsg = null },
+                    label = { Text("Net Weight (grams) *") },
+                    placeholder = { Text("e.g., 2.450") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = category,
+                    onValueChange = { category = it },
+                    label = { Text("Category (if available)") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = otherDetails,
+                    onValueChange = { otherDetails = it },
+                    label = { Text("Other Details") },
+                    maxLines = 2,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = notes,
+                    onValueChange = { notes = it },
+                    label = { Text("Notes (Optional)") },
+                    maxLines = 2,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                if (errorMsg != null) {
+                    Text(
+                        text = errorMsg!!,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+
+                // Dual explicit choices per spec
                 Button(
                     onClick = {
                         val ok = onSaveToInventoryAndAdd(name, category, weight, otherDetails, notes)
                         if (!ok) errorMsg = "Enter a valid Item Name and Net Weight (> 0 g)."
                     },
                     enabled = !isSaving,
-                    shape = RoundedCornerShape(RadiusTokens.sm),
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(48.dp)
@@ -1306,121 +1437,26 @@ private fun NewBillScannedVerifyDialog(
                     Text(if (isSaving) "Saving..." else "Save to Inventory & Add to Bill")
                 }
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                OutlinedButton(
+                    onClick = {
+                        val ok = onAddWithoutSaving(name, weight, notes)
+                        if (!ok) errorMsg = "Enter a valid Item Name and Net Weight (> 0 g)."
+                    },
+                    enabled = !isSaving,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp)
+                        .testTag("add_without_saving_button")
                 ) {
-                    TextButton(
-                        onClick = onDismiss,
-                        modifier = Modifier
-                            .weight(0.7f)
-                            .height(48.dp)
-                    ) {
-                        Text("Cancel")
-                    }
-                    OutlinedButton(
-                        onClick = {
-                            val ok = onAddWithoutSaving(name, weight, notes)
-                            if (!ok) errorMsg = "Enter a valid Item Name and Net Weight (> 0 g)."
-                        },
-                        enabled = !isSaving,
-                        shape = RoundedCornerShape(RadiusTokens.sm),
-                        modifier = Modifier
-                            .weight(1.3f)
-                            .height(48.dp)
-                            .testTag("add_without_saving_button")
-                    ) {
-                        Text("Add Without Saving", maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
+                    Text("Add to Bill Without Saving")
                 }
+            }
+        },
+        confirmButton = {},
+        dismissButton = {
+            TextButton(onClick = onDismiss, modifier = Modifier.height(48.dp)) {
+                Text("Cancel")
             }
         }
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            if (!prompt.infoMessage.isNullOrBlank()) {
-                Surface(
-                    color = AmberContainer,
-                    shape = RoundedCornerShape(8.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text(
-                        text = prompt.infoMessage,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = Color(0xFF5D3E0A),
-                        modifier = Modifier.padding(10.dp)
-                    )
-                }
-            }
-            FeedbackBanner(message = errorMsg, isError = true)
-
-            Surface(
-                color = MaterialTheme.colorScheme.surfaceVariant,
-                shape = RoundedCornerShape(8.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(modifier = Modifier.padding(10.dp)) {
-                    Text(
-                        text = prompt.productUrl,
-                        style = MaterialTheme.typography.bodySmall,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    if (!prompt.productRefId.isNullOrBlank()) {
-                        Text(
-                            text = "Product Reference ID: #${prompt.productRefId}",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                    }
-                }
-            }
-            OutlinedTextField(
-                value = name,
-                onValueChange = { name = it; errorMsg = null },
-                label = { Text("Item Name *") },
-                singleLine = true,
-                shape = RoundedCornerShape(RadiusTokens.sm),
-                modifier = Modifier.fillMaxWidth()
-            )
-            OutlinedTextField(
-                value = weight,
-                onValueChange = { weight = it; errorMsg = null },
-                label = { Text("Net Weight (grams) *") },
-                placeholder = { Text("e.g., 2.450") },
-                singleLine = true,
-                shape = RoundedCornerShape(RadiusTokens.sm),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                modifier = Modifier.fillMaxWidth()
-            )
-            OutlinedTextField(
-                value = category,
-                onValueChange = { category = it },
-                label = { Text("Category (if available)") },
-                singleLine = true,
-                shape = RoundedCornerShape(RadiusTokens.sm),
-                modifier = Modifier.fillMaxWidth()
-            )
-            OutlinedTextField(
-                value = otherDetails,
-                onValueChange = { otherDetails = it },
-                label = { Text("Other Details") },
-                maxLines = 2,
-                shape = RoundedCornerShape(RadiusTokens.sm),
-                modifier = Modifier.fillMaxWidth()
-            )
-            OutlinedTextField(
-                value = notes,
-                onValueChange = { notes = it },
-                label = { Text("Notes (Optional)") },
-                maxLines = 2,
-                shape = RoundedCornerShape(RadiusTokens.sm),
-                modifier = Modifier.fillMaxWidth()
-            )
-        }
-    }
+    )
 }

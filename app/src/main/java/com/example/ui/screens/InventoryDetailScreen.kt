@@ -27,6 +27,7 @@ import androidx.compose.material.icons.outlined.Inventory2
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Restore
 import androidx.compose.material.icons.outlined.WarningAmber
+import androidx.compose.material.icons.outlined.ZoomIn
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -51,6 +52,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -61,12 +63,11 @@ import com.example.data.local.InventoryItemEntity
 import com.example.data.local.InventoryStatus
 import com.example.domain.DateUtils
 import com.example.domain.FinancialMath
-import com.example.ui.components.AdaptiveModalContainer
 import com.example.ui.components.EmptyStateCard
-import com.example.ui.components.FeedbackBanner
+import com.example.ui.components.FullScreenPhotoDialog
+import com.example.ui.components.JewelleryProductPhoto
 import com.example.ui.components.LuxuryCard
 import com.example.ui.theme.AmberContainer
-import com.example.ui.theme.RadiusTokens
 import com.example.ui.theme.WarmAmber
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -89,6 +90,15 @@ fun InventoryDetailScreen(
     var editAsAuthorizedSoldCorrection by remember { mutableStateOf(false) }
     var showAuthorizedCorrectionPrompt by remember { mutableStateOf(false) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
+    var showPhotoZoom by remember { mutableStateOf(false) }
+
+    if (showPhotoZoom && bundle != null && !bundle.item.imageUrl.isNullOrBlank()) {
+        FullScreenPhotoDialog(
+            imageUrl = bundle.item.imageUrl,
+            title = bundle.item.itemName,
+            onDismiss = { showPhotoZoom = false }
+        )
+    }
 
     LaunchedEffect(state.successMessage, state.errorMessage) {
         state.successMessage?.let {
@@ -287,6 +297,61 @@ fun InventoryDetailScreen(
                 contentPadding = PaddingValues(16.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
+                if (!item.imageUrl.isNullOrBlank()) {
+                    item {
+                        LuxuryCard(
+                            onClick = { showPhotoZoom = true },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("inventory_detail_photo_card")
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                JewelleryProductPhoto(
+                                    imageUrl = item.imageUrl,
+                                    contentDescription = item.itemName,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(220.dp),
+                                    cornerRadius = 12.dp,
+                                    contentScale = ContentScale.Fit
+                                )
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = "Product Photo",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.ZoomIn,
+                                            contentDescription = "Zoom photo",
+                                            tint = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                        Text(
+                                            text = "Tap to enlarge",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = MaterialTheme.colorScheme.primary
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
                 // Hero Summary Card
                 item {
                     LuxuryCard(modifier = Modifier.fillMaxWidth()) {
@@ -451,6 +516,9 @@ fun InventoryDetailScreen(
                                     else -> "Available"
                                 }
                             )
+                            if (!item.imageUrl.isNullOrBlank()) {
+                                InventoryDetailRow("Photo URL", item.imageUrl)
+                            }
                             if (item.otherDetails.isNotBlank()) {
                                 InventoryDetailRow("Other Source Details", item.otherDetails)
                             }
@@ -572,91 +640,83 @@ private fun EditInventoryItemDialog(
     var notes by remember(item) { mutableStateOf(item.notes) }
     var errorMsg by remember { mutableStateOf<String?>(null) }
 
-    AdaptiveModalContainer(
-        title = if (isAuthorizedSoldCorrection) "Authorized Correction (${item.displayInventoryId})"
-                else "Edit ${item.displayInventoryId}",
-        subtitle = if (isAuthorizedSoldCorrection) "Owner correction on sold inventory record" else "Update item details & net weight",
-        onDismiss = onDismiss,
-        footer = {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(
+                if (isAuthorizedSoldCorrection) "Authorized Correction (${item.displayInventoryId})"
+                else "Edit ${item.displayInventoryId}"
+            )
+        },
+        text = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                OutlinedButton(
-                    onClick = onDismiss,
-                    shape = RoundedCornerShape(RadiusTokens.sm),
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(48.dp)
-                ) {
-                    Text("Cancel")
-                }
-                Button(
-                    onClick = {
-                        val ok = onSave(name, category, weight, otherDetails, notes)
-                        if (!ok) {
-                            errorMsg = "Enter a valid Item Name and Net Weight (> 0 g)."
-                        }
-                    },
-                    shape = RoundedCornerShape(RadiusTokens.sm),
-                    modifier = Modifier
-                        .weight(1.4f)
-                        .height(48.dp)
-                ) {
-                    Text("Save Changes")
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it; errorMsg = null },
+                    label = { Text("Item Name *") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = weight,
+                    onValueChange = { weight = it; errorMsg = null },
+                    label = { Text("Net Weight (grams) *") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = category,
+                    onValueChange = { category = it },
+                    label = { Text("Category (Optional)") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = otherDetails,
+                    onValueChange = { otherDetails = it },
+                    label = { Text("Other Details") },
+                    maxLines = 2,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = notes,
+                    onValueChange = { notes = it },
+                    label = { Text("Notes") },
+                    maxLines = 2,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                if (errorMsg != null) {
+                    Text(
+                        text = errorMsg!!,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error
+                    )
                 }
             }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    val ok = onSave(name, category, weight, otherDetails, notes)
+                    if (!ok) {
+                        errorMsg = "Enter a valid Item Name and Net Weight (> 0 g)."
+                    }
+                },
+                modifier = Modifier.height(48.dp)
+            ) {
+                Text("Save Changes")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss, modifier = Modifier.height(48.dp)) {
+                Text("Cancel")
+            }
         }
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            FeedbackBanner(message = errorMsg, isError = true)
-
-            OutlinedTextField(
-                value = name,
-                onValueChange = { name = it; errorMsg = null },
-                label = { Text("Item Name *") },
-                singleLine = true,
-                shape = RoundedCornerShape(RadiusTokens.sm),
-                modifier = Modifier.fillMaxWidth()
-            )
-            OutlinedTextField(
-                value = weight,
-                onValueChange = { weight = it; errorMsg = null },
-                label = { Text("Net Weight (grams) *") },
-                singleLine = true,
-                shape = RoundedCornerShape(RadiusTokens.sm),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                modifier = Modifier.fillMaxWidth()
-            )
-            OutlinedTextField(
-                value = category,
-                onValueChange = { category = it },
-                label = { Text("Category (Optional)") },
-                singleLine = true,
-                shape = RoundedCornerShape(RadiusTokens.sm),
-                modifier = Modifier.fillMaxWidth()
-            )
-            OutlinedTextField(
-                value = otherDetails,
-                onValueChange = { otherDetails = it },
-                label = { Text("Other Details") },
-                maxLines = 2,
-                shape = RoundedCornerShape(RadiusTokens.sm),
-                modifier = Modifier.fillMaxWidth()
-            )
-            OutlinedTextField(
-                value = notes,
-                onValueChange = { notes = it },
-                label = { Text("Notes") },
-                maxLines = 2,
-                shape = RoundedCornerShape(RadiusTokens.sm),
-                modifier = Modifier.fillMaxWidth()
-            )
-        }
-    }
+    )
 }

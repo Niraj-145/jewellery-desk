@@ -191,9 +191,9 @@ class JewelleryRepository(
     suspend fun findDuplicateInventoryItem(rawUrlOrRef: String): InventoryItemEntity? {
         val extracted = productService.extractUrlFromRawQr(rawUrlOrRef)
         val normalizedSawariya = productService.normalizeAndValidateUrl(extracted)
-        val lookupUrl = normalizedSawariya ?: extracted
-        val isExternalHttpUrl = normalizedSawariya == null &&
-            (lookupUrl.startsWith("http://", ignoreCase = true) || lookupUrl.startsWith("https://", ignoreCase = true))
+        val normalizedWeb = normalizedSawariya ?: productService.normalizeAnyWebUrl(extracted)
+        val lookupUrl = normalizedWeb ?: extracted
+        val isExternalHttpUrl = normalizedSawariya == null && normalizedWeb != null
         val refId = if (isExternalHttpUrl) null else productService.extractProductRefId(lookupUrl)
         return inventoryDao.findDuplicate(lookupUrl, refId)
     }
@@ -212,10 +212,10 @@ class JewelleryRepository(
         require(netWeightUg > 0L) { "Net weight must be greater than zero." }
         val extracted = productService.extractUrlFromRawQr(productUrl)
         val normalizedSawariya = productService.normalizeAndValidateUrl(extracted)
-        val canonicalUrl = normalizedSawariya ?: extracted
+        val normalizedWeb = normalizedSawariya ?: productService.normalizeAnyWebUrl(extracted)
+        val canonicalUrl = normalizedWeb ?: extracted
         require(canonicalUrl.isNotBlank()) { "Product URL is required." }
-        val isExternalHttpUrl = normalizedSawariya == null &&
-            (canonicalUrl.startsWith("http://", ignoreCase = true) || canonicalUrl.startsWith("https://", ignoreCase = true))
+        val isExternalHttpUrl = normalizedSawariya == null && normalizedWeb != null
         val resolvedRefId = productRefId?.trim()?.takeIf { it.isNotEmpty() }
             ?: productService.extractProductRefId(canonicalUrl)
 

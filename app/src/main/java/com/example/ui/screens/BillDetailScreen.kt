@@ -63,10 +63,8 @@ import com.example.ui.components.EmptyStateCard
 import com.example.ui.components.LuxuryCard
 import com.example.ui.components.RecordPaymentDialog
 import com.example.ui.components.StatusPill
-import com.example.ui.theme.BrandDisplayStyle
 import com.example.ui.theme.MutedGreen
 import com.example.ui.theme.MutedRed
-import com.example.ui.theme.SpacingTokens
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -312,7 +310,7 @@ fun BillDetailScreen(
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
                                         text = settings.businessName.ifBlank { "Jewellery Desk Wholesale" },
-                                        style = BrandDisplayStyle,
+                                        style = MaterialTheme.typography.headlineMedium,
                                         color = MaterialTheme.colorScheme.primary
                                     )
                                     if (settings.businessAddress.isNotBlank()) {

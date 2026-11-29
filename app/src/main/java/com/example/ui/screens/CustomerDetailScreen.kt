@@ -53,12 +53,10 @@ import com.example.ui.components.CustomerFormDialog
 import com.example.ui.components.EmptyStateCard
 import com.example.ui.components.KpiMetricCard
 import com.example.ui.components.LuxuryCard
-import com.example.ui.components.MonogramAvatar
 import com.example.ui.components.RecordPaymentDialog
 import com.example.ui.components.StatusPill
 import com.example.ui.theme.MutedGreen
 import com.example.ui.theme.MutedRed
-import com.example.ui.theme.SpacingTokens
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -217,25 +215,17 @@ fun CustomerDetailScreen(
                                 .padding(14.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp)
-                            ) {
-                                MonogramAvatar(name = stats.customer.shopName)
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = "Owner: ${stats.customer.ownerName}",
-                                        style = MaterialTheme.typography.titleSmall,
-                                        fontWeight = FontWeight.SemiBold
-                                    )
-                                    if (stats.customer.address.isNotBlank()) {
-                                        Text(
-                                            text = stats.customer.address,
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    }
-                                }
+                            Text(
+                                text = "Owner: ${stats.customer.ownerName}",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            if (stats.customer.address.isNotBlank()) {
+                                Text(
+                                    text = stats.customer.address,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
                             }
                             if (stats.customer.gstNumber.isNotBlank()) {
                                 Text(

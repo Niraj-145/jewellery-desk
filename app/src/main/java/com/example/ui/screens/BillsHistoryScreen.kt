@@ -18,13 +18,14 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
 import androidx.compose.material.icons.outlined.CalendarToday
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
@@ -44,12 +45,9 @@ import com.example.domain.DateUtils
 import com.example.domain.FinancialMath
 import com.example.ui.components.EmptyStateCard
 import com.example.ui.components.LuxuryCard
-import com.example.ui.components.PageHeader
-import com.example.ui.components.SearchInputField
 import com.example.ui.components.StatusPill
 import com.example.ui.theme.MutedGreen
 import com.example.ui.theme.MutedRed
-import com.example.ui.theme.SpacingTokens
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -85,22 +83,34 @@ fun BillsHistoryScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background),
-        contentPadding = PaddingValues(SpacingTokens.md),
-        verticalArrangement = Arrangement.spacedBy(SpacingTokens.sm)
+        contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
-            PageHeader(
-                title = "Bills History",
-                subtitle = "${state.bills.size} bill(s) matching filters"
-            )
+            Column {
+                Text(
+                    text = "Bills History",
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                Text(
+                    text = "${state.bills.size} bill(s) matching filters",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
         }
 
         item {
-            SearchInputField(
-                query = state.searchQuery,
-                onQueryChange = viewModel::setSearchQuery,
-                placeholder = "Search bill number or retailer name...",
-                modifier = Modifier.testTag("bills_search_input")
+            OutlinedTextField(
+                value = state.searchQuery,
+                onValueChange = viewModel::setSearchQuery,
+                placeholder = { Text("Search bill number or retailer name...") },
+                leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
+                singleLine = true,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("bills_search_input")
             )
         }
 
@@ -117,10 +127,6 @@ fun BillsHistoryScreen(
                         selected = state.statusFilter == filter,
                         onClick = { viewModel.setStatusFilter(filter) },
                         label = { Text(filter.label) },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                            selectedLabelColor = MaterialTheme.colorScheme.primary
-                        ),
                         modifier = Modifier.height(40.dp)
                     )
                 }
@@ -149,10 +155,6 @@ fun BillsHistoryScreen(
                             { Icon(Icons.Outlined.CalendarToday, contentDescription = null, modifier = Modifier.size(16.dp)) }
                         } else null,
                         label = { Text(label) },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                            selectedLabelColor = MaterialTheme.colorScheme.primary
-                        ),
                         modifier = Modifier.height(40.dp)
                     )
                 }
